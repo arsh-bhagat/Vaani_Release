@@ -2,11 +2,22 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 2A.3A — offline speech engines
+
+**Use on-device speech only** defaults to on. Foreground recognition and the armed screen-off monitor share an engine selector. Screen-off mode always forces offline recognition. Turning off the offline preference explicitly selects the Android speech provider for foreground listening and may send audio over the network.
+
+* **English** uses the bundled Vosk small US English 0.15 model (39.3 MiB compressed). First preparation extracts the model into app-private storage. Leave room for both temporary and unpacked copies.
+* **Hindi** uses the Vosk small Hindi 0.22 model after an explicit download. Choose Hindi in Settings → Voice recognition with offline mode enabled, then select **Download offline Hindi (42 MiB)**. Keep VAANI open until it finishes. The download goes to Alpha Cephei and sends no audio. Interruptions may require a retry.
+* **Marathi and other languages**, including Hindi before installation, depend on Android on-device recognition when offline. Model availability varies. Selecting a language does not translate or replace a safeword. Vosk uses its model vocabulary and final transcripts, so unusual words and short utterances may be missed. Manual SOS remains available.
+* Both Vosk archives are pinned by SHA-256. The app verifies archives before extraction, stages installation outside backups and keeps one native model cached for reuse. Recognition uses 16 kHz mono PCM in memory. No voice samples are stored by this engine. Emergency evidence recording is separate.
+
+**Build setup.** The first online Gradle build downloads the English archive from [Alpha Cephei](https://alphacephei.com/vosk/models) and packages it as an asset. Offline builders can prepopulate `$GRADLE_USER_HOME/vaani-models/vosk-model-small-en-us-0.15.zip` with the same file. Gradle checks its SHA-256 before staging. Maven dependencies include Vosk Android 0.3.75 and JNA 5.18.1. License notices are in `app/src/main/assets/licenses`.
+
 ## Batch 2A.2 — optional screen-off protection
 
 Enable **Motion confirmation**, unlock the vault and select **Settings → Arm screen-off protection** before locking. The notification identifies VAANI even in Notes mode. Use **Stop monitoring** there or in Settings. This session ends on SOS, disabling motion, starting a walkthrough, stopping the service or process death. There is no automatic rearm on reboot. Ordinary background app switching with the phone unlocked does not enable detection.
 
-* Requires Android 12+, wake-up variants of **both** accelerometer and gyroscope, Android on-device speech, microphone permission and notifications. Install the selected speech language first. Hardware availability does not guarantee reliable event delivery or recognition. Unsupported devices retain foreground motion controls.
+* Requires Android 12+, wake-up variants of **both** accelerometer and gyroscope, a local Vosk pack or Android on-device speech, microphone permission and notifications. Install the selected speech language first. Hardware availability does not guarantee reliable event delivery or recognition. Unsupported devices retain foreground motion controls.
 * The user starts the foreground service while visible. It requests 50 Hz wake-up sensor streams with up to 250 ms batch latency while locked or noninteractive. Device FIFO support determines actual batching. There is no continuous CPU wake lock. A bounded partial wake lock covers each short speech window. No microphone input is requested by this monitor until a candidate gesture. A speech service can end the window early.
 * A recognized safeword attempts SOS using configured contacts and eligible location, then switches the same service to audio recording. At 10% or below only explicitly enabled two-motion alerts can activate, subject to the 5% pause. **These can send real SMS without voice while locked.** Notification access, SMS permission, carrier coverage, available speech models and battery restrictions can all affect results.
 * Before Play submission, declare and justify the microphone and Android 14+ special-use foreground service types in Play Console. Review SMS permission eligibility separately. Approval is pending. Validate lock, unlock, Doze, notification stop, false positives, unsupported devices, speech failures and battery drain on real phones before relying on this feature.

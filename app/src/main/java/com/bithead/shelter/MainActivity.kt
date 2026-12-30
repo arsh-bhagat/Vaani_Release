@@ -61,6 +61,10 @@ import com.bithead.shelter.data.preferences.TrustedContact
 import com.bithead.shelter.data.preferences.TrustedContacts
 import com.bithead.shelter.services.EmergencySms
 import com.bithead.shelter.services.ScreenOffSession
+import com.bithead.shelter.services.speech.SpeechEngine
+import com.bithead.shelter.services.speech.SpeechRecognitionManager
+import com.bithead.shelter.services.speech.SpeechModelManager
+import com.bithead.shelter.services.speech.VoskSpeechEngine
 import com.bithead.shelter.services.LocationCache
 import com.bithead.shelter.services.LocationTrackingService
 import com.bithead.shelter.core.security.Crypto
@@ -136,7 +140,7 @@ class MainActivity : FragmentActivity() {
     private var mediaPreviewTempFile: File? = null
     private var mediaPreviewJob: Job? = null
     private var mediaPreviewRequestId = 0L
-    private var speechRecognizer: SpeechRecognizer? = null
+    private var speechRecognizer: SpeechEngine? = null
     private var speechEpoch = 0
     private var speechReady by mutableStateOf(false)
     private var speechStatus by mutableStateOf("Checking voice recognition")
@@ -663,7 +667,7 @@ class MainActivity : FragmentActivity() {
         speechRecognizer?.destroy()
         speechRecognizer = null
         val offline = SpeechPreferences.offlineSpeechOnly.value
-        val onDevice = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        val onDevice = SpeechRecognitionManager.offlineAvailable(this)
         if (offline && !onDevice) {
             speechStatus = "On-device speech is unavailable on this device. Manual recording remains available. You can explicitly allow the device speech service below."
             return
@@ -673,8 +677,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         val recognizer = try {
-            if (offline && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-            else SpeechRecognizer.createSpeechRecognizer(this)
+            SpeechRecognitionManager.open(this, offline)
         } catch (_: Exception) {
             speechStatus = "The selected speech service could not be opened. Manual recording remains available."
             return
@@ -744,7 +747,18 @@ class MainActivity : FragmentActivity() {
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
         }
-        checkSpeechSupport(epoch)
+        if (recognizer is VoskSpeechEngine) {
+            speechStatus = "Preparing offline voice recognition…"
+            recognizer.prepare { ready ->
+                if (epoch == speechEpoch) {
+                    speechReady = ready
+                    speechStatus = if (ready) "Vosk offline recognition ready. Check your saved phrase before use."
+                        else "Offline model unavailable. Check storage or choose another speech language."
+                    if (ready) resumeRequestedListening()
+                    else if (gestureWindowPending) finishGestureWindow(cancelRecognizer = false, resumeContinuous = false)
+                }
+            }
+        } else checkSpeechSupport(epoch)
     }
 
     private fun speechIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -761,7 +775,7 @@ class MainActivity : FragmentActivity() {
             speechStatus = "Device speech service selected for $locale. It may use the network."
             resumeRequestedListening()
         } else if (Build.VERSION.SDK_INT >= 33) {
-            try { speechRecognizer?.checkRecognitionSupport(speechIntent(), mainExecutor, object : RecognitionSupportCallback {
+            try { speechRecognizer?.android?.checkRecognitionSupport(speechIntent(), mainExecutor, object : RecognitionSupportCallback {
                 override fun onSupportResult(support: RecognitionSupport) {
                     if (epoch != speechEpoch) return
                     speechReady = support.installedOnDeviceLanguages.any {
@@ -786,10 +800,29 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private var hindiDownload: Job? = null
+
     private fun downloadSpeechModel() {
+        if (SpeechPreferences.offlineSpeechOnly.value && SpeechPreferences.language.value == "hi") {
+            if (hindiDownload?.isActive == true) return
+            hindiDownload = lifecycleScope.launch {
+                speechStatus = "Downloading Hindi voice model…"
+                try {
+                    SpeechModelManager.downloadHindi(applicationContext)
+                    if (SpeechPreferences.language.value == "hi") initSpeechRecognizer()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    if (SpeechPreferences.language.value == "hi")
+                        speechStatus = "Hindi download failed. Check connection and storage, then retry."
+                }
+            }
+            return
+        }
+        if (speechRecognizer is VoskSpeechEngine) return
         if (Build.VERSION.SDK_INT >= 33 && speechRecognizer != null) {
             try {
-                speechRecognizer?.triggerModelDownload(speechIntent())
+                speechRecognizer?.android?.triggerModelDownload(speechIntent())
                 speechStatus = "Speech model download requested. Your speech service may require network access or confirmation. Check voice support after it finishes."
             } catch (_: Exception) { speechStatus = "This speech service cannot download the selected model. Check your device speech settings." }
         } else speechStatus = "Manage offline speech languages in your device speech settings. In-app download requests require Android 13 or newer and a compatible service."

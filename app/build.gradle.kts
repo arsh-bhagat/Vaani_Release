@@ -1,3 +1,5 @@
+import java.net.URL
+import java.security.MessageDigest
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -45,6 +47,7 @@ android {
 }
 
 dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.75")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
@@ -84,3 +87,45 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+// Versioned, byte-pinned asset. Gradle offline builds reuse the verified local download.
+val voiceAssets = layout.buildDirectory.dir("generated/voiceAssets")
+val englishArchive = "vosk-model-small-en-us-0.15.zip"
+val englishDigest = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+val voiceCache = gradle.gradleUserHomeDir.resolve("vaani-models/$englishArchive")
+val offlineBuild = gradle.startParameter.isOffline
+val bundleEnglishVoice by tasks.registering {
+    inputs.property("sha256", englishDigest)
+    outputs.dir(voiceAssets)
+    doLast {
+        fun verified(file: File): Boolean {
+            if (!file.isFile) return false
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(65536)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) } == englishDigest
+        }
+        if (!verified(voiceCache)) {
+            check(!offlineBuild) { "Build online once or supply the English model at $voiceCache" }
+            voiceCache.parentFile.mkdirs()
+            val temp = File.createTempFile("vosk", ".zip", voiceCache.parentFile)
+            try {
+                URL("https://alphacephei.com/vosk/models/$englishArchive").openConnection().apply {
+                    connectTimeout = 15000
+                    readTimeout = 60000
+                }.getInputStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+                check(verified(temp)) { "Unexpected English speech model checksum" }
+                temp.copyTo(voiceCache, overwrite = true)
+            } finally { temp.delete() }
+        }
+        voiceCache.copyTo(voiceAssets.get().file(englishArchive).asFile, overwrite = true)
+    }
+}
+android.sourceSets["main"].assets.srcDir(bundleEnglishVoice)
+tasks.named("preBuild").configure { dependsOn(bundleEnglishVoice) }

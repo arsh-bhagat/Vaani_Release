@@ -17,6 +17,8 @@ import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.bithead.shelter.services.speech.SpeechEngine
+import com.bithead.shelter.services.speech.SpeechRecognitionManager
 import com.bithead.shelter.ai.LanguageCatalog
 import com.bithead.shelter.ai.SafewordMatcher
 import com.bithead.shelter.ai.SpeechPreferences
@@ -41,7 +43,7 @@ internal object ScreenOffSession {
         val sensors = context.getSystemService(SensorManager::class.java)
         val notifications = context.getSystemService(NotificationManager::class.java)
         return when {
-            Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context) ->
+            Build.VERSION.SDK_INT < 31 || !SpeechRecognitionManager.offlineAvailable(context) ->
                 "Requires Android 12 or newer with on-device speech."
             sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true) == null ||
                 sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE, true) == null ->
@@ -81,7 +83,7 @@ internal class ScreenOffMonitor(
     private val handler = Handler(Looper.getMainLooper())
     private val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VAANI:Safeword")
     private var policy = service.readPowerPolicy()
-    private var recognizer: SpeechRecognizer? = null
+    private var recognizer: SpeechEngine? = null
     private var registered = false
     private var closed = false
     private val detector = MotionThreatDetector(service, wakeUp = true, canDetect = {
@@ -160,7 +162,7 @@ internal class ScreenOffMonitor(
         val duration = policy.listeningSeconds * 1000L
         val deadline = SystemClock.elapsedRealtime() + duration
         lock.acquire(duration + 2000)
-        val speech = SpeechRecognizer.createOnDeviceSpeechRecognizer(service)
+        val speech = SpeechRecognitionManager.open(service, offline = true)
         recognizer = speech
         handler.postDelayed({ if (recognizer === speech) refresh() }, duration)
         speech.setRecognitionListener(object : RecognitionListener {

@@ -8,6 +8,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.bithead.shelter.services.speech.SpeechModelManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bithead.shelter.ai.LanguageCatalog
@@ -21,6 +23,8 @@ fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (S
     var showLanguages by remember { mutableStateOf(false) }
     var confirmPhrase by remember { mutableStateOf(false) }
     val language = LanguageCatalog.get(languageCode)
+    val context = LocalContext.current
+    val localPack = remember(languageCode, speechStatus) { SpeechModelManager.selected(context, languageCode) }
     BrutalPanel(header = "Voice recognition") {
         Text(uiText("Speech language"), style = MaterialTheme.typography.titleMedium)
         Text(language.name)
@@ -35,7 +39,13 @@ fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (S
         Text(uiText("Turning this off allows your device speech service to use the network and potentially send microphone audio for recognition."))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onRefreshSpeech, enabled = enabled) { Text(uiText("Check voice support")) }
-            TextButton(onClick = onDownloadSpeech, enabled = enabled) { Text(uiText("Download speech model")) }
+            if (offlineOnly && languageCode == "hi" && localPack == null) {
+                TextButton(onClick = onDownloadSpeech, enabled = enabled && speechStatus != "Downloading Hindi voice model…") {
+                    Text(uiText("Download offline Hindi (42 MiB)"))
+                }
+            } else if (!offlineOnly || localPack == null) {
+                TextButton(onClick = onDownloadSpeech, enabled = enabled) { Text(uiText("Download speech model")) }
+            }
         }
         Text(uiText("Suggested trigger phrase (review and test before use)"))
         Text(language.suggestedSafeword)

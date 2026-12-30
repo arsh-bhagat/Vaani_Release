@@ -544,4 +544,10 @@ internal val uiCopy = listOf(
     UiCopy("Motion can open the microphone while locked. Your safeword triggers SMS, permitted location and recording. Protection ends after SOS or when stopped.", "लॉक होने पर हलचल से माइक्रोफ़ोन खुल सकता है। सुरक्षा शब्द पर SMS, अनुमत स्थान और रिकॉर्डिंग सक्रिय होते हैं। SOS के बाद या रोकने पर सुरक्षा समाप्त होती है।", "लॉक असताना हालचालीने मायक्रोफोन सुरू होऊ शकतो. सुरक्षा शब्दाने SMS, अनुमत स्थान आणि ध्वनिमुद्रण सक्रिय होते. SOS नंतर किंवा थांबवल्यावर संरक्षण संपते."),
     UiCopy("Two motion events 5–15 seconds apart send SOS without voice at 10% or less, even while locked.", "10% या कम पर 5–15 सेकंड के अंतर पर दो हलचलें लॉक होने पर भी बिना बोले SOS भेजती हैं।", "10% किंवा कमी असताना 5–15 सेकंदांच्या अंतराने दोन हालचाली लॉक असतानाही आवाजाशिवाय SOS पाठवतात."),
     UiCopy("Screen-off monitoring stopped. Check sensors, notifications and offline speech.", "स्क्रीन बंद निगरानी रुकी। सेंसर, सूचनाएँ और ऑफ़लाइन वाणी पहचान जाँचें।", "स्क्रीन बंद निगराणी थांबली. सेन्सर, सूचना व ऑफलाइन वाणी ओळख तपासा."),
+    UiCopy("Preparing offline voice recognition…", "ऑफ़लाइन वाणी पहचान तैयार हो रही है…", "ऑफलाइन वाणी ओळख तयार होत आहे…"),
+    UiCopy("Vosk offline recognition ready. Check your saved phrase before use.", "Vosk ऑफ़लाइन पहचान तैयार है। उपयोग से पहले अपना सुरक्षा शब्द जाँचें।", "Vosk ऑफलाइन ओळख तयार आहे. वापरण्यापूर्वी तुमचा सुरक्षा शब्द तपासा."),
+    UiCopy("Offline model unavailable. Check storage or choose another speech language.", "ऑफ़लाइन मॉडल उपलब्ध नहीं है। संग्रहण जाँचें या दूसरी भाषा चुनें।", "ऑफलाइन मॉडेल उपलब्ध नाही. साठवण तपासा किंवा दुसरी भाषा निवडा."),
+    UiCopy("Download offline Hindi (42 MiB)", "ऑफ़लाइन हिन्दी डाउनलोड करें (42 MiB)", "ऑफलाइन हिंदी डाउनलोड करा (42 MiB)"),
+    UiCopy("Downloading Hindi voice model…", "हिन्दी वाणी मॉडल डाउनलोड हो रहा है…", "हिंदी वाणी मॉडेल डाउनलोड होत आहे…"),
+    UiCopy("Hindi download failed. Check connection and storage, then retry.", "हिन्दी डाउनलोड विफल। कनेक्शन और संग्रहण जाँचकर दोबारा कोशिश करें।", "हिंदी डाउनलोड अयशस्वी. जोडणी व साठवण तपासून पुन्हा प्रयत्न करा."),
 )
