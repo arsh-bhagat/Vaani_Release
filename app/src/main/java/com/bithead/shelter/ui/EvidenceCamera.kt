@@ -38,6 +38,7 @@ import java.io.File
 fun EvidenceCamera(
     pendingDir: File,
     incidentId: String?,
+    onInterrupted: (File) -> Unit,
     onPhoto: (File) -> Unit,
     onVideo: (File) -> Unit,
     onClose: () -> Unit
@@ -56,11 +57,20 @@ fun EvidenceCamera(
     var problem by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { if (!permission) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) recording?.stop()
+        }
+        lifecycle.lifecycle.addObserver(observer)
+        onDispose { lifecycle.lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(permission, videoMode, lifecycle) {
+        var disposed = false
         var provider: ProcessCameraProvider? = null
         if (permission) {
             val future = ProcessCameraProvider.getInstance(context)
             future.addListener({
+                if (disposed) return@addListener
                 try {
                     provider = future.get()
                     provider?.unbindAll()
@@ -83,6 +93,7 @@ fun EvidenceCamera(
             }, ContextCompat.getMainExecutor(context))
         }
         onDispose {
+            disposed = true
             recording?.stop()
             provider?.unbindAll()
             photoCapture = null
@@ -123,7 +134,7 @@ fun EvidenceCamera(
                     val session = incidentId ?: System.currentTimeMillis().toString()
                     var timestamp = System.currentTimeMillis()
                     var file = File(pendingDir, "evidence_${timestamp}_${type}_${session}.raw.$extension")
-                    while (file.exists()) {
+                    while (file.exists() || File(pendingDir, file.name + ".hold").exists()) {
                         timestamp++
                         file = File(pendingDir, "evidence_${timestamp}_${type}_${session}.raw.$extension")
                     }
@@ -138,7 +149,7 @@ fun EvidenceCamera(
                                     if (event is VideoRecordEvent.Finalize) {
                                         recording = null
                                         if (event.hasError() || target.length() == 0L) {
-                                            target.delete()
+                                            if (target.exists()) onInterrupted(target)
                                             problem = "Video could not be saved"
                                         } else onVideo(target)
                                     }
@@ -151,7 +162,7 @@ fun EvidenceCamera(
                             ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
                                 override fun onImageSaved(result: ImageCapture.OutputFileResults) = onPhoto(target)
                                 override fun onError(error: androidx.camera.core.ImageCaptureException) {
-                                    target.delete()
+                                    if (target.exists()) onInterrupted(target)
                                     problem = "Photo could not be saved: ${error.message}"
                                 }
                             })

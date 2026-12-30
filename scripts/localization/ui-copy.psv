@@ -503,3 +503,11 @@ Microphone permission denied|माइक्रोफ़ोन अनुमत�
 Recorder busy|रिकॉर्डर व्यस्त है|रेकॉर्डर व्यस्त आहे
 Share location in SOS|SOS में स्थान साझा करें|SOS मध्ये स्थान शेअर करा
 Tracks until stopped. SOS includes only fixes up to two minutes old.|रोकने तक स्थान ट्रैक होगा। SOS में केवल पिछले दो मिनट का स्थान जाएगा।|थांबवेपर्यंत स्थान ट्रॅक होईल. SOS मध्ये फक्त मागील दोन मिनिटांतील स्थान जाईल.
+Interrupted capture|अधूरी रिकॉर्डिंग|अपूर्ण रेकॉर्डिंग
+Encrypted. Recovery checks whether the media can be opened.|एन्क्रिप्ट किया गया। पुनर्प्राप्ति में फ़ाइल खुलने की जाँच होगी।|एन्क्रिप्ट केले आहे. पुनर्प्राप्तीत फाइल उघडते का हे तपासले जाईल.
+Unencrypted file. Free storage and retry or delete it.|फ़ाइल एन्क्रिप्ट नहीं है। जगह खाली करके दोबारा प्रयास करें या इसे हटाएँ।|फाइल एन्क्रिप्ट केलेली नाही. जागा करून पुन्हा प्रयत्न करा किंवा हटवा.
+Recover file|फ़ाइल पुनर्प्राप्त करें|फाइल पुनर्प्राप्त करा
+Delete interrupted capture permanently?|अधूरी रिकॉर्डिंग हमेशा के लिए हटाएँ?|अपूर्ण रेकॉर्डिंग कायमचे हटवायचे?
+File unreadable or storage unavailable. Check the vault and retry.|फ़ाइल पढ़ी नहीं जा सकी या जगह नहीं है। तिजोरी जाँचकर पुनः प्रयास करें।|फाइल वाचता येत नाही किंवा जागा नाही. तिजोरी तपासून पुन्हा प्रयत्न करा.
+Seals when paused or after 5 minutes|ऐप रुकने पर या 5 मिनट बाद सील होगा|अ‍ॅप थांबल्यावर किंवा 5 मिनिटांनी सील होईल
+Recording interrupted. Check the unlocked vault.|रिकॉर्डिंग रुक गई। तिजोरी अनलॉक करके देखें।|रेकॉर्डिंग थांबले. तिजोरी अनलॉक करून तपासा.

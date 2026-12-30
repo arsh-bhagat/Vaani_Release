@@ -2,6 +2,13 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 2A — interrupted captures and foreground recording
+
+* Emergency audio stops on pause, including app switching, screen lock and activity recreation. System dialogs can also pause the activity. The recorder releases before encryption. Returning does not resume the previous recording or resend its alert. Camera video requests a stop on pause.
+* If Android kills the process before finalization, open VAANI again and unlock the vault. Recognized pending audio, photo and video files are encrypted locally when possible. A failed encryption leaves a private plaintext file with a warning in the unlocked vault. Free space and retry, or confirm permanent deletion.
+* **Recover file** decrypts to private temporary storage and checks image decoding or track metadata and duration. A readable file can join the vault with a recovered label. This cannot repair a damaged container or guarantee that every frame will play. Recovery does not send texts. Only authenticated users can initiate recovery or discard.
+* Test on a dedicated phone using synthetic media. Record, switch apps, rotate, lock and unlock, and verify one finalized entry per activation. Interrupt before finalization, reopen and verify private recovery controls disappear when locked. Repeat with storage full, a media interruption and an unplayable clip. Confirm SMS counts and verify vault integrity after each test.
+
 ## Batch 1
 
 * A deliberate SOS attempts one SMS per configured recipient before optional recording, including when the microphone is denied or sealing is in progress. There is no second hash SMS. The dashboard summarizes the current attempt. Carrier delivery can remain unconfirmed.
@@ -36,4 +43,4 @@ The app retains the prototype application ID. Use a dedicated device or profile 
 3. Try map-only use, disabled tracking, stale fixes, revoked permission and a fresh session. Check the actual received messages.
 4. Lock the device and reopen. Check the vault, Settings, previews and accessibility tree. Test credential availability on Android 9 and 10 before rollout.
 
-Further batches must address recording recovery and lifecycle, authentication compatibility, Play SDK and native library requirements, sensitive permissions, prototype features, disclosures, signing and real-device acceptance. No ads are integrated yet.
+Further batches must address authentication compatibility, Play SDK and native library requirements, sensitive permissions, prototype features, disclosures, signing and real-device acceptance. No ads are integrated yet.

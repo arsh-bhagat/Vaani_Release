@@ -41,6 +41,13 @@ import com.bithead.shelter.ai.ListeningPolicy
 import com.bithead.shelter.ai.LanguageCatalog
 import com.bithead.shelter.ai.SafewordMatcher
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.bithead.shelter.services.RecorderSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import com.bithead.shelter.data.repositories.InterruptedEvidence
+import com.bithead.shelter.data.repositories.InterruptedItem
+import com.bithead.shelter.data.repositories.hasReadableMedia
 import com.bithead.shelter.ai.ThreatAnalyzer
 import com.bithead.shelter.ai.IncidentSummary
 import com.bithead.shelter.data.database.AppDatabase
@@ -99,6 +106,8 @@ class MainActivity : FragmentActivity() {
         // Shared across Activity recreation so a new startup recovery cannot
         // race an in-flight seal owned by the previous Activity instance.
         private val sealMutex = Mutex()
+        private val interrupted = MutableStateFlow<List<InterruptedItem>>(emptyList())
+        private val fileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         @Volatile
         private var startupRecoveryComplete = false
@@ -114,8 +123,14 @@ class MainActivity : FragmentActivity() {
         private const val GESTURE_READY_TIMEOUT_MS = 3_000L
     }
 
+    private val recovery by lazy {
+        InterruptedEvidence(filesDir, matches = { held, raw ->
+            inspectHeld(held) { Crypto.sha256(it) == Crypto.sha256(raw) }
+        }) { input, output -> Crypto.encrypt(input, output, key) }
+    }
+
     private lateinit var db: AppDatabase
-    private var recorder: MediaRecorder? = null
+    private val recorder = RecorderSession<MediaRecorder>({ it.stop() }, { it.release() })
     private var rawFile: File? = null
     private val emergencyModel by viewModels<EmergencyViewModel>()
     private var activeIncidentId by mutableStateOf<String?>(null)
@@ -247,7 +262,11 @@ class MainActivity : FragmentActivity() {
                 val smsStatuses by EmergencySms.statuses.collectAsStateWithLifecycle()
                 val cachedLocation by LocationCache.latest.collectAsStateWithLifecycle()
                 val locationTracking by LocationCache.trackingEnabled.collectAsStateWithLifecycle()
+                val pending by interrupted.collectAsStateWithLifecycle()
                 VaaniApp(
+                    interruptedItems = pending,
+                    onInterruptedAction = ::resolveInterrupted,
+                    onInterruptedCapture = ::queueInterrupted,
                     speechStatus = speechStatus,
                     speechAvailable = speechReady,
                     onUseSuggestedSafeword = { saveSafeword(it) },
@@ -569,11 +588,14 @@ class MainActivity : FragmentActivity() {
         }
         val session = activeIncidentId ?: System.currentTimeMillis().toString()
         lifecycleScope.launch {
+            var pendingImport: File? = null
             try {
                 val raw = withContext(Dispatchers.IO) {
                     val directory = File(filesDir, "pending").apply { mkdirs() }
                     val timestamp = System.currentTimeMillis()
                     val target = File(directory, "evidence_${timestamp}_${type}_${session}.raw.$extension")
+                    check(!File(directory, target.name + ".hold").exists() && target.createNewFile())
+                    pendingImport = target
                     contentResolver.openInputStream(uri).use { source ->
                         requireNotNull(source) { "Cannot open the selected media" }
                         target.outputStream().use { output -> source.copyTo(output) }
@@ -582,6 +604,7 @@ class MainActivity : FragmentActivity() {
                 }
                 sealMedia(raw)
             } catch (error: Exception) {
+                pendingImport?.let(::queueInterrupted)
                 snackbarHostState.showSnackbar("Media import failed: ${error.message}")
             }
         }
@@ -994,7 +1017,7 @@ class MainActivity : FragmentActivity() {
     // ---- Emergency capture -----------------------------------------------------
 
     private fun activateEmergency() {
-        if (recognitionSuppressed || captureState == CaptureState.RECORDING) return
+        if (!foreground || recognitionSuppressed || captureState == CaptureState.RECORDING) return
         val available = captureState == CaptureState.IDLE && !sealingInProgress && mediaSealsPending == 0
         val microphone = ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
@@ -1042,8 +1065,13 @@ class MainActivity : FragmentActivity() {
             }
             activeIncidentId = captureId.toString()
             val file = File(pendingDir, "evidence_$captureId.raw.m4a")
+            check(!File(pendingDir, file.name + ".hold").exists() && file.createNewFile())
             rawFile = file
-            recorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+            val session = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder())
+            recorder.start(session) {
+                setOnErrorListener { source, _, _ ->
+                    if (recorder.owns(source)) stopEmergency(interruptedCapture = true)
+                }
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -1063,10 +1091,11 @@ class MainActivity : FragmentActivity() {
                 if (captureState == CaptureState.RECORDING) stopEmergency()
             }
         } catch (e: Exception) {
-            runCatching { recorder?.release() }
-            recorder = null
+            recorder.finish(abort = true)
             runCatching { analyzer.stopAndAnalyze() }
+            liveThreatJob?.cancel()
             val preservedRaw = rawFile?.takeIf { it.exists() }
+            preservedRaw?.let(::queueInterrupted)
             rawFile = null
             activeIncidentId = null
             threatLabel = "Recording failed: ${e.message}"
@@ -1079,7 +1108,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun stopEmergency() {
+    private fun stopEmergency(interruptedCapture: Boolean = false) {
         if (captureState != CaptureState.RECORDING) return
         val sealCompletion = CompletableDeferred<Unit>()
         activeSealCompletion = sealCompletion
@@ -1092,28 +1121,27 @@ class MainActivity : FragmentActivity() {
 
         val result = runCatching { analyzer.stopAndAnalyze() }
             .getOrDefault(ThreatAnalyzer.Result("Audio analysis unavailable", 0))
-        val recorderStopped = recorder?.runCatching { stop() }?.isSuccess == true
-        runCatching { recorder?.release() }
-        recorder = null
+        val recorderStopped = recorder.finish()
         val raw = rawFile
         rawFile = null
         val incidentId = activeIncidentId
         activeIncidentId = null
 
-        if (!recorderStopped || raw == null || !raw.exists() || raw.length() == 0L) {
+        if (interruptedCapture || !recorderStopped || raw == null || !raw.exists() || raw.length() == 0L) {
+            raw?.let(::queueInterrupted)
             threatLabel = "Recording could not be finalized"
             finishActiveSeal(sealCompletion)
             captureState = CaptureState.IDLE
             lifecycleScope.launch {
                 snackbarHostState.showSnackbar(
-                    "Evidence could not be finalized. The pending raw file was retained for recovery."
+                    com.bithead.shelter.ui.localization.tr("Recording interrupted. Check the unlocked vault.")
                 )
             }
             restartSafewordListening()
             return
         }
 
-        lifecycleScope.launch {
+        lifecycleScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             var sealFailure: Exception? = null
             val sealed = try {
                 sealEvidence(raw, result.label, result.score, incidentId = incidentId)
@@ -1127,6 +1155,7 @@ class MainActivity : FragmentActivity() {
             }
 
             if (sealed == null) {
+                if (raw.exists()) queueInterrupted(raw)
                 val failure = sealFailure
                 threatLabel = "Sealing failed: ${failure?.message}"
                 snackbarHostState.showSnackbar(
@@ -1135,6 +1164,7 @@ class MainActivity : FragmentActivity() {
                 return@launch
             }
 
+            if (!sealed.rawDeleted) queueInterrupted(raw)
             threatLabel = result.label
             threatScore = result.score
             snackbarHostState.showSnackbar(
@@ -1145,6 +1175,7 @@ class MainActivity : FragmentActivity() {
                 }
             )
 
+            if (!foreground) return@launch
             // Location is optional metadata. It must never block the
             // evidence row from appearing in the Vault or invalidate it.
             runCatching {
@@ -1224,7 +1255,8 @@ class MainActivity : FragmentActivity() {
     private fun sealMedia(raw: File) {
         val match = Regex("^evidence_(\\d+)_(image|video)_(\\d+)\\.raw\\.(jpg|png|webp|heic|mp4)$")
             .matchEntire(raw.name)
-        if (match == null || !raw.exists() || raw.length() == 0L) {
+        if (isDestroyed || match == null || !raw.exists() || raw.length() == 0L) {
+            if (match != null) queueInterrupted(raw)
             lifecycleScope.launch { snackbarHostState.showSnackbar("Media capture is incomplete; no vault entry was created") }
             return
         }
@@ -1243,6 +1275,7 @@ class MainActivity : FragmentActivity() {
             try {
                 val sealed = sealEvidence(raw, if (kind == "video") "Video evidence" else "Image evidence", 0,
                     kind.uppercase(Locale.US), mime, session)
+                if (!sealed.rawDeleted) queueInterrupted(raw)
                 LocationCache.latest.value?.let { fix ->
                     withContext(Dispatchers.IO) {
                         db.evidenceDao().updateLocation(sealed.entryId, fix.latitude, fix.longitude)
@@ -1251,6 +1284,7 @@ class MainActivity : FragmentActivity() {
                 snackbarHostState.showSnackbar(if (sealed.rawDeleted) "Media sealed in Vault" else
                     "Media sealed; private temporary file cleanup needs attention")
             } catch (error: Exception) {
+                queueInterrupted(raw)
                 snackbarHostState.showSnackbar("Media could not be sealed: ${error.message}. Private raw file retained for recovery")
             } finally {
                 mediaSealsPending--
@@ -1357,6 +1391,11 @@ class MainActivity : FragmentActivity() {
         foreground = false
         gestureDetector.stop()
         cancelSafewordSession()
+        // Foreground-only policy. All stop paths enter SEALING synchronously, once.
+        stopEmergency()
+        vaultUnlocked = false
+        closeMediaPreview()
+        stopEvidencePlayback()
         super.onPause()
     }
 
@@ -1465,10 +1504,91 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private suspend fun indexRecovered(file: File) {
+        val dao = db.evidenceDao()
+        val fileHash = Crypto.sha256(file)
+        val createdAt = evidenceTimestamp(file.name) ?: file.lastModified()
+        val media = mediaMetadata(file.name)
+        dao.insertChained(
+            Evidence(
+                createdAt = createdAt,
+                encryptedFile = file.name,
+                latitude = null,
+                longitude = null,
+                threatLabel = "Recovered evidence",
+                threatScore = 0,
+                sha256 = "",
+                previousHash = null,
+                incidentId = media?.second ?: createdAt.toString(),
+                mediaType = media?.first ?: "AUDIO",
+                mimeType = media?.third ?: "audio/mp4"
+            ),
+            fileHash
+        )
+    }
+
+    private fun cleanMatchingRaw(sealed: File) {
+        val raw = pendingRawFor(sealed.name) ?: return
+        if (sealed.isFile && raw.isFile && runCatching {
+                inspectHeld(sealed) { Crypto.sha256(it) == Crypto.sha256(raw) }
+            }.getOrDefault(false)) raw.delete()
+    }
+
+    private fun inspectHeld(held: File, inspect: (File) -> Boolean): Boolean {
+        val scratch = File.createTempFile("interrupted_check_", ".tmp", cacheDir)
+        return try {
+            Crypto.decrypt(held, scratch, key)
+            inspect(scratch)
+        } finally {
+            check(scratch.delete() || !scratch.exists())
+        }
+    }
+
+    private fun queueInterrupted(file: File) {
+        fileScope.launch {
+            sealMutex.withLock { protectInterrupted(file.name) }
+        }
+    }
+
+    private fun protectInterrupted(name: String) {
+        val item = recovery.protect(name)
+        interrupted.value = interrupted.value.filterNot { it.name == name } + listOfNotNull(item)
+    }
+
+    private fun resolveInterrupted(item: InterruptedItem, delete: Boolean) {
+        if (!vaultUnlocked) return
+        lifecycleScope.launch {
+            val success = withContext(NonCancellable + Dispatchers.IO) {
+                sealMutex.withLock {
+                    if (item !in interrupted.value) return@withLock true
+                    try {
+                        if (delete) recovery.discard(item)
+                        else {
+                            protectInterrupted(item.name)
+                            check(db.evidenceDao().entryIdForFile(item.destination) == null)
+                            recovery.recover(item, { held ->
+                                inspectHeld(held) { hasReadableMedia(it, item.name) }
+                            }, ::indexRecovered)
+                        }
+                        interrupted.value = interrupted.value.filterNot { it.name == item.name }
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }
+            if (!success && vaultUnlocked) snackbarHostState.showSnackbar(
+                com.bithead.shelter.ui.localization.tr("File unreadable or storage unavailable. Check the vault and retry.")
+            )
+        }
+    }
+
     private suspend fun recoverOrphanedEvidence() {
         val result = withContext(NonCancellable + Dispatchers.IO) {
             sealMutex.withLock {
                 if (startupRecoveryComplete) return@withLock null
+                // Snapshot before Room work. Never enroll a camera capture started during recovery.
+                val pendingNames = recovery.discover()
                 try {
                     val dao = db.evidenceDao()
                     val entries = dao.allAscending()
@@ -1490,7 +1610,7 @@ class MainActivity : FragmentActivity() {
                     // can leave the matching pending raw file behind. A present
                     // encrypted file plus its DB row proves that cleanup is safe.
                     entries.filter { it.deletedFileHash == null }.forEach { entry ->
-                        if (File(filesDir, entry.encryptedFile).exists()) pendingRawFor(entry.encryptedFile)?.delete()
+                        cleanMatchingRaw(File(filesDir, entry.encryptedFile))
                     }
 
                     val orphanedFiles = filesDir.listFiles()
@@ -1508,27 +1628,12 @@ class MainActivity : FragmentActivity() {
 
                     for (file in orphanedFiles) {
                         try {
-                            if (file.length() <= 28L) throw IOException("${file.name} is incomplete")
-                            val fileHash = Crypto.sha256(file)
-                            val createdAt = evidenceTimestamp(file.name) ?: file.lastModified()
-                            val media = mediaMetadata(file.name)
-                            dao.insertChained(
-                                Evidence(
-                                    createdAt = createdAt,
-                                    encryptedFile = file.name,
-                                    latitude = null,
-                                    longitude = null,
-                                    threatLabel = "Recovered evidence",
-                                    threatScore = 0,
-                                    sha256 = "",
-                                    previousHash = null,
-                                    incidentId = media?.second ?: createdAt.toString(),
-                                    mediaType = media?.first ?: "AUDIO",
-                                    mimeType = media?.third ?: "audio/mp4"
-                                ),
-                                fileHash
-                            )
-                            pendingRawFor(file.name)?.delete()
+                            val raw = pendingRawFor(file.name) ?: continue
+                            if (file.length() <= 28L || !inspectHeld(file) { hasReadableMedia(it, raw.name) }) {
+                                throw IOException("Unreadable sealed capture")
+                            }
+                            indexRecovered(file)
+                            cleanMatchingRaw(file)
                             recovered++
                         } catch (e: Exception) {
                             // Preserve this and all later files. Appending a newer
@@ -1542,17 +1647,19 @@ class MainActivity : FragmentActivity() {
                     RecoveryResult(0, e.message ?: "storage error")
                 } finally {
                     startupRecoveryComplete = true
+                    cacheDir.listFiles()?.filter { it.name.startsWith("interrupted_check_") }?.forEach(File::delete)
+                    pendingNames.forEach { protectInterrupted(it) }
                 }
             }
         } ?: return
 
         if (result.recovered > 0) {
-            snackbarHostState.showSnackbar(
+            lifecycleScope.launch { snackbarHostState.showSnackbar(
                 "Recovered ${result.recovered} sealed recording${if (result.recovered == 1) "" else "s"} into the vault"
-            )
+            ) }
         }
         result.failure?.let {
-            snackbarHostState.showSnackbar("Evidence recovery needs attention: $it")
+            lifecycleScope.launch { snackbarHostState.showSnackbar("Evidence recovery needs attention: $it") }
         }
     }
 
@@ -1832,6 +1939,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        stopEmergency()
         super.onDestroy()
         gestureDetector.close()
         speechEpoch++

@@ -1,5 +1,6 @@
 package com.bithead.shelter.feature.vault
 
+import com.bithead.shelter.data.repositories.InterruptedItem
 import com.bithead.shelter.ui.screens.*
 
 import com.bithead.shelter.ui.localization.uiText
@@ -48,13 +49,29 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
     openMedia: (Evidence) -> Unit, closeMedia: () -> Unit, export: (Evidence) -> Unit,
     deleteEvidence: (Evidence) -> Unit, blackout: () -> Unit, openCamera: () -> Unit,
     importMedia: () -> Unit, lock: () -> Unit, locationTracking: Boolean,
-    cachedLocation: CachedLocation?, smsStatuses: List<ContactAlertStatus>) {
+    cachedLocation: CachedLocation?, smsStatuses: List<ContactAlertStatus>,
+    interruptedItems: List<InterruptedItem> = emptyList(),
+    onInterruptedAction: (InterruptedItem, Boolean) -> Unit = { _, _ -> },
+) {
     val uiLanguage = com.bithead.shelter.ui.localization.LocalUiLanguage.current
     val dateFormat = remember(uiLanguage) { SimpleDateFormat("dd MMM, HH:mm", Locale.forLanguageTag(uiLanguage)) }
     var pendingDeletion by remember(unlocked) { mutableStateOf<Evidence?>(null) }
+    var discard by remember(unlocked) { mutableStateOf<InterruptedItem?>(null) }
     val incidents = remember(evidence) { evidence.groupBy { it.incidentId ?: "legacy-${it.id}" }.entries.toList() }
     LazyColumn(state = LocalWalkthrough.current?.lists?.get(1) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(key = "vault") { Panel(Modifier.featureTarget(FeatureHelp.VAULT)) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Lock, null, tint = ShelterSafe); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Heading("Stealth Evidence Vault"); Caption("On-device • AES-256-GCM") }; Badge(if (unlocked) "Unlocked" else "Locked") } } }
+        if (unlocked) items(interruptedItems, key = { it.name }) { entry ->
+            Panel {
+                Heading("Interrupted capture")
+                Text(dateFormat.format(Date(entry.timestamp)) + " · " + entry.name.substringAfterLast('.'))
+                Caption(if (entry.protected) "Encrypted. Recovery checks whether the media can be opened."
+                    else "Unencrypted file. Free storage and retry or delete it.")
+                Row {
+                    Button(onClick = { onInterruptedAction(entry, false) }) { Text(uiText("Recover file")) }
+                    TextButton(onClick = { discard = entry }) { Text(uiText("Delete permanently")) }
+                }
+            }
+        }
         if (unlocked) item { BrutalPanel(header = "01 / Emergency location SMS") {
             StatusPill(if (locationTracking) "Location protection on" else "Location protection off", tone = StatusTone.Mesh)
             Text(uiText(cachedLocation?.let { String.format(Locale.ROOT, "%.5f°, %.5f°", it.latitude, it.longitude) }
@@ -119,6 +136,16 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
                 }
             }
         }
+    }
+    if (unlocked) discard?.let { entry ->
+        AlertDialog(onDismissRequest = { discard = null },
+            title = { Text(uiText("Delete interrupted capture permanently?")) },
+            confirmButton = {
+                TextButton(onClick = { discard = null; onInterruptedAction(entry, true) }) {
+                    Text(uiText("Delete permanently"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { discard = null }) { Text(uiText("Cancel")) } })
     }
     if (unlocked) pendingDeletion?.let { entry ->
         AlertDialog(

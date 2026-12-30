@@ -1,5 +1,6 @@
 package com.bithead.shelter.ui
 
+import com.bithead.shelter.data.repositories.InterruptedItem
 import com.bithead.shelter.ui.localization.uiText
 import com.bithead.shelter.ui.localization.tr
 
@@ -92,6 +93,9 @@ fun VaaniApp(
     onPickContact: () -> Unit, onLocationTrackingChange: (Boolean) -> Unit,
     onRequestSmsPermission: () -> Unit, onImportMedia: () -> Unit,
     pendingEvidenceDir: java.io.File, activeIncidentId: String?, onMediaCaptured: (java.io.File) -> Unit,
+    interruptedItems: List<InterruptedItem> = emptyList(),
+    onInterruptedAction: (InterruptedItem, Boolean) -> Unit = { _, _ -> },
+    onInterruptedCapture: (java.io.File) -> Unit = {},
     alertMessage: String? = null,
     speechStatus: String = "Voice support has not been checked",
     speechAvailable: Boolean = true,
@@ -233,6 +237,7 @@ fun VaaniApp(
         EvidenceCamera(
             pendingDir = pendingEvidenceDir,
             incidentId = activeIncidentId,
+            onInterrupted = onInterruptedCapture,
             onPhoto = { showCamera = false; onMediaCaptured(it) },
             onVideo = { showCamera = false; onMediaCaptured(it) },
             onClose = { showCamera = false }
@@ -327,7 +332,7 @@ fun VaaniApp(
                     onTrigger, onUnlockVault, onVerifyChain, playbackState, onPlaybackToggle, onPlaybackStop,
                     onPlaybackSeek, mediaPreviewState, onOpenMedia, onCloseMedia, onExport, onDeleteEvidence,
                     { onLockVault(); blackout = true }, { showCamera = true }, onImportMedia,
-                    onLockVault, locationTracking, cachedLocation, smsStatuses)
+                    onLockVault, locationTracking, cachedLocation, smsStatuses, interruptedItems, onInterruptedAction)
                 2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation) { message = it }
                 3 -> SupportScreen(disguise)
                 4 -> SettingsScreen(safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech)

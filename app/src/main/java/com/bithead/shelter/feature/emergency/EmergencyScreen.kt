@@ -143,7 +143,7 @@ private fun ActiveRecordingDetails(label: String, score: Int, lat: Double?, lng:
         AudioWaveformSimulator(true, Modifier.align(Alignment.CenterHorizontally))
         if (captureStartedAt != null) TimerDisplay(elapsedSeconds, Modifier.align(Alignment.CenterHorizontally))
         Text(uiText("Recording…"), Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.headlineSmall)
-        Caption("Auto-seals after 5 minutes")
+        Caption("Seals when paused or after 5 minutes")
         TabRow(selectedTabIndex = audioTab, containerColor = ShelterSurfaceRaised) {
             listOf("Audio", "Location").forEachIndexed { index, title ->
                 Tab(audioTab == index, onClick = { audioTab = index }, text = { Text(uiText(title)) })
