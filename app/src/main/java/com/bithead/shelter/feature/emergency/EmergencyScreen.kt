@@ -32,9 +32,9 @@ internal fun EmergencyScreen(power: com.bithead.shelter.domain.usecases.PowerPol
     emergency: Boolean, isSealing: Boolean, safeword: String, alertMessage: String?, listening: Boolean, listeningActive: Boolean, gestureWakeMode: Boolean,
     gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onListen: (Boolean) -> Unit, onEdit: () -> Unit, onTrigger: () -> Unit, navigate: (Int) -> Unit,
-    disguise: () -> Unit, info: (String) -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
+    quickExit: () -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
     trustedContactCount: Int, openCamera: () -> Unit, blackout: () -> Unit, speechAvailable: Boolean,
-    threatLabel: String, threatScore: Int, lat: Double?, lng: Double?, activeIncidentId: String?) {
+    activeIncidentId: String?) {
     val context = LocalContext.current
     LazyColumn(state = LocalWalkthrough.current?.lists?.get(0) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(key = "alert") { BrutalPanel(header = "01 / Emergency activation") {
@@ -62,7 +62,7 @@ internal fun EmergencyScreen(power: com.bithead.shelter.domain.usecases.PowerPol
             alertMessage?.let { Caption(it) }
             if (emergency && recordingStarted) {
                 HorizontalDivider(color = BorderSubtle)
-                ActiveRecordingDetails(threatLabel, threatScore, recordingSeconds, activeIncidentId)
+                ActiveRecordingDetails(recordingSeconds, activeIncidentId)
             }
             Caption(if (trustedContactCount == 0) "No trusted contacts configured. Add them in Settings for emergency SMS." else "$trustedContactCount trusted contacts configured. SMS requires permission and cellular service.")
         } }
@@ -132,31 +132,29 @@ internal fun EmergencyScreen(power: com.bithead.shelter.domain.usecases.PowerPol
                 StatusPill("AES-256")
             }
             Action("Open encrypted vault", Icons.Outlined.FolderSpecial, { navigate(1) }, primary = false)
-            Action("Community route preview", Icons.Outlined.Map, { navigate(2) }, primary = false)
+            Action("Open map", Icons.Outlined.Map, { navigate(2) }, primary = false)
         } }
         item { Action("Blackout display", Icons.Outlined.VisibilityOff, blackout, primary = false) }
-        item { Action("Quick exit to Notes", Icons.Outlined.Calculate, disguise, primary = false) }
+        item { Action("Lock and exit", Icons.Outlined.Lock, quickExit, primary = false) }
     }
 }
 
 /** Only composed during active emergency recording; no standby panel is shown. */
 @Composable
-private fun ActiveRecordingDetails(label: String, score: Int, seconds: Int, activeIncidentId: String?) {
+private fun ActiveRecordingDetails(seconds: Int, activeIncidentId: String?) {
     val captureStartedAt = activeIncidentId?.toLongOrNull()
     var elapsedSeconds by remember(activeIncidentId) { mutableLongStateOf(0L) }
     LaunchedEffect(captureStartedAt) {
         if (captureStartedAt != null) while (true) {
             elapsedSeconds = ((System.currentTimeMillis() - captureStartedAt) / 1_000L).coerceAtLeast(0L)
-            delay(250L)
+            delay(1000L)
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StatusPill("Recording active", tone = StatusTone.Critical)
         Heading("MIC RECORDING")
-        AudioWaveformSimulator(true, Modifier.align(Alignment.CenterHorizontally))
         if (captureStartedAt != null) TimerDisplay(elapsedSeconds, Modifier.align(Alignment.CenterHorizontally))
         Text(uiText("Recording…"), Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.headlineSmall)
         Caption(if (seconds == 120) "Auto-seals after 2 minutes" else "Auto-seals after 5 minutes")
-        if (seconds == 300) ThreatMeter(label, score)
     }
 }

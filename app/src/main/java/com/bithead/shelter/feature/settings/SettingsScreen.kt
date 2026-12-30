@@ -42,7 +42,7 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
     criticalGestures: Boolean, pauseAtFive: Boolean, setOptions: (Boolean, Boolean) -> Unit,
     safeword: String, listening: Boolean, onListen: (Boolean) -> Unit,
     gestureWakeMode: Boolean, onGestureWakeModeChange: (Boolean) -> Unit, edit: () -> Unit,
-    disguiseEnabled: Boolean, onDisguiseEnabledChange: (Boolean) -> Unit, disguise: () -> Unit, info: (String) -> Unit,
+    onAudioAccess: () -> Unit, onNotificationAccess: () -> Unit, quickExit: () -> Unit,
     unlocked: Boolean, unlock: () -> Unit,
     trustedContacts: List<TrustedContact>, smsStatuses: List<ContactAlertStatus>, locationTracking: Boolean,
     cachedLocation: CachedLocation?, onAddContact: (String, String) -> Unit, onRemoveContact: (String) -> Unit,
@@ -55,7 +55,6 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
     var contactNumber by remember(unlocked) { mutableStateOf("") }
     LazyColumn(modifier = Modifier.testTag("settings_list"), state = LocalWalkthrough.current?.lists?.get(4) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(key = "ui_language") { UiLanguageSettingsCard(tourEnabled) }
-        item(key = "google_account") { GoogleAccountPanel() }
         item(key = "language") { SpeechSettingsCard(safeword, speechStatus, onUseSuggestedSafeword,
             onRefreshSpeech, onDownloadSpeech, tourEnabled) }
         item(key = "help") { Panel(Modifier.featureTarget(FeatureHelp.REPLAY)) {
@@ -64,7 +63,7 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
             TextButton(onClick = featureHelp) { Text(stringResource(R.string.tour_feature_help)) }
             if (!tourEnabled) Caption(stringResource(R.string.tour_wait))
         } }
-        item { Panel { Heading("Protection preferences"); Caption("Local capture • notes disguise"); Badge(if (listening || gestureWakeMode) "Enabled" else "Paused") } }
+        item { Panel { Heading("Protection preferences"); Caption("Local capture"); Badge(if (listening || gestureWakeMode) "Enabled" else "Paused") } }
         item { Panel {
             Heading("Battery protection")
             Caption("At 20% or in Battery Saver, voice checks last 8 seconds and recordings last 2 minutes. At 10% or below, new alerts use SMS only.")
@@ -80,6 +79,13 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
                     BrutalSwitch(pauseAtFive, { setOptions(criticalGestures, it) }, label = "Pause motion at 5% or less")
                 }
             } else Button(onClick = unlock) { Text(uiText("Unlock vault")) }
+        } }
+        item { Panel {
+            Heading("Feature access")
+            OutlinedButton(onClick = onAudioAccess) { Text(uiText("Allow microphone")) }
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                OutlinedButton(onClick = onNotificationAccess) { Text(uiText("Allow notifications")) }
+            }
         } }
         item(key = "screen_off") { Panel {
             val armed by ScreenOffSession.active.collectAsStateWithLifecycle()
@@ -167,18 +173,16 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
             }
         }
         item { Panel { Heading("Camera evidence"); FeatureHelpLink(FeatureHelp.CAMERA); Caption("Capture private photos or silent videos up to 60 seconds, then seal them in the encrypted vault."); Action("Open private camera", Icons.Outlined.PhotoCamera, onCaptureMedia); Action("Import image or video", Icons.Outlined.FileOpen, onImportMedia, primary = false) } }
-        item { Heading("DECOY APP PERSONA") }
-        item(key = "disguise") { Panel(Modifier.featureTarget(FeatureHelp.DISGUISE), color = ShelterSurfaceRaised) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(uiText("Disguise as Notes App"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                BrutalSwitch(disguiseEnabled, onDisguiseEnabledChange, label = "Notes launcher disguise")
-            }
-            Caption(if (disguiseEnabled) "The launcher appears as Notes and future launches open All Notes." else "The launcher appears as VAANI and opens the safety dashboard.")
-            FeatureHelpLink(FeatureHelp.DISGUISE)
-            Action("Lock to Notes now", Icons.Outlined.VisibilityOff, disguise, primary = false)
+        item(key = "quick_exit") { Panel(Modifier.featureTarget(FeatureHelp.QUICK_EXIT)) {
+            Heading("Lock and exit")
+            FeatureHelpLink(FeatureHelp.QUICK_EXIT)
+            Caption("Locks private details and leaves VAANI. Active recording and armed services continue.")
+            Action("Lock and exit", Icons.Outlined.Lock, quickExit, primary = false)
         } }
-        item { Heading("LANGUAGE & DISPATCH") }
-        item { Panel { Heading("Emergency dispatch"); FeatureHelpLink(FeatureHelp.DISPATCH); Caption("Trusted-contact SMS is active when configured. Police, NGO, peer, and shelter panels are preview actions until an approved integration is connected."); Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(ShelterAmber)); Spacer(Modifier.width(8.dp)); Text(uiText("Preview action")) }; TextButton(onClick = { info("Preview: no police or NGO alert was sent.") }) { Text(uiText("About preview actions")) } } }
-        item { Action("Test interface quietly", Icons.Outlined.CheckCircleOutline, { info("Interface check complete. No recording was started and no contacts were notified. To test real recording, use the activation hold on Vaani.") }) }
+        item { Panel {
+            Heading("Emergency dispatch")
+            FeatureHelpLink(FeatureHelp.DISPATCH)
+            Caption("SMS goes to trusted contacts only. VAANI does not dispatch emergency services.")
+        } }
     }
 }

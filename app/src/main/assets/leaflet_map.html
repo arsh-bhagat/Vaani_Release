@@ -177,49 +177,6 @@
         return [Math.max(-89.999, Math.min(89.999, latitude)), longitude];
     }
 
-    function rebuildContextOverlays(latitude, longitude) {
-        const requested = [latitude, longitude];
-        const center = Number.isFinite(latitude) && Number.isFinite(longitude) &&
-            distanceKm(DEFAULT_CENTER, requested) > 50 ? requested : DEFAULT_CENTER;
-        corridorLayer.clearLayers();
-        patrolLayer.clearLayers();
-        havenLayer.clearLayers();
-
-        const corridor = [
-            offsetPoint(center, -900, -520),
-            offsetPoint(center, -420, -260),
-            offsetPoint(center, 0, 0),
-            offsetPoint(center, 430, 300),
-            offsetPoint(center, 860, 560)
-        ];
-        L.polyline(corridor, { color: '#c9a227', weight: 4, opacity: .9 })
-            .bindPopup(`<strong>${mapText('Well-lit corridor')}</strong><br>${mapText('Adaptive sample community route')}`)
-            .addTo(corridorLayer);
-
-        [
-            [offsetPoint(center, -260, -320), 'Patrolled point · Local market'],
-            [offsetPoint(center, 380, 360), 'Patrolled point · Transit stop'],
-            [offsetPoint(center, -580, 260), 'Verified haven · 24-hour pharmacy']
-        ].forEach(item => {
-            const isHaven = item[1].startsWith('Verified haven');
-            squareMarker(item[0], isHaven ? 'haven' : 'patrol')
-                .bindPopup(`<strong>${mapText(item[1])}</strong><br><small>${mapText('Illustrative location — not a verified service')}</small>`)
-                .addTo(isHaven ? havenLayer : patrolLayer);
-        });
-    }
-
-    rebuildContextOverlays(DEFAULT_CENTER[0], DEFAULT_CENTER[1]);
-
-    const legend = L.control({ position: 'bottomleft' });
-    legend.onAdd = function () {
-        const box = L.DomUtil.create('div', 'legend');
-        box.innerHTML = `<div>${mapText('ILLUSTRATIVE SIGNALS')}</div><div><i style="background:#8f2d2d"></i>${mapText('Risk corridor')}</div>` +
-            `<div><i style="background:#c9a227"></i>${mapText('Well-lit route')}</div>` +
-            `<div><i style="background:#4a6fa5"></i>${mapText('Patrol / support')}</div>`;
-        return box;
-    };
-    legend.addTo(map);
-
     window.setUiLanguage = function (language) {
         if (uiLanguage === language) return;
         uiLanguage = ['hi', 'mr'].includes(language) ? language : 'en';
@@ -227,8 +184,6 @@
         document.getElementById('map').setAttribute('aria-label', mapText('Interactive community safety map'));
         retryTilesButton.textContent = mapText('Retry Tiles');
         tileStatusMessage.textContent = mapText(tileStatusSource);
-        legend.remove();
-        legend.addTo(map);
         const recenter = document.querySelector('.recenter-control button');
         if (recenter) {
             recenter.title = mapText('Recenter on your location');
@@ -367,7 +322,6 @@
 
     window.applyNativeState = function (filter, latitude, longitude, accuracyMeters, timestampMillis, zones) {
         window.setDangerZones(zones);
-        rebuildContextOverlays(latitude, longitude);
         window.setSignalFilter(filter);
         if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
             window.setUserLocation(latitude, longitude, accuracyMeters, timestampMillis);

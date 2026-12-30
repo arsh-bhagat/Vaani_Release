@@ -2,6 +2,15 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 2B — Play build preparation
+
+The release targets API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. It uses rule-based drop and snatch detection. Optional TensorFlow scoring, simulated waveforms, Notes launcher, community hazard examples and nearby exchange are absent from the live release. Google profile setup and Bluetooth exchange sources are retained only for development. **Lock and exit** locks the vault and sends the app to the background. It does not stop recording, location sharing or armed screen-off monitoring.
+
+* There is no startup permission bundle. Set up the microphone and notifications under **Settings → Feature access**. A manual SOS can still attempt SMS without microphone access. Camera, one-time map positioning and ongoing SOS location sharing have separate actions. Android can offer approximate location. Map tiles are requested from OpenStreetMap. The map supplies no SOS coordinates.
+* **Settings → Trusted contacts → Allow emergency SMS** explains automatic sends, optional recent location and carrier charges. VAANI attempts one SMS per configured recipient per activation. Delivery depends on permissions, SIM and network. No hash follow-up or police dispatch.
+* **Play review remains required.** Document automatic emergency texting as a core feature in the store listing and apply for the physical safety exception for SEND_SMS. If rejected, remove the permission and change to user-confirmed messaging before submission. Declare location, microphone and special-use foreground services with demonstrations. Review background location policy, publish a privacy policy and complete Data safety based on the final build and SDKs.
+* After building the bundle run `python3 scripts/inspect-play.py`. The static inspection covers manifest declarations and ELF load alignment. It cannot verify page-size runtime behavior, Android 16 changes, device-specific sensors or Play approval.
+
 ## Batch 2A.3B — safeword practice and trigger rules
 
 Use **Settings → Acoustic trigger → Practice safeword** with more than 10% battery and screen-off monitoring stopped. Press **Start practice**, wait for the microphone indicator, then say your saved phrase. The dialog shows whether the phrase matched. It uses the selected foreground speech engine. Keep **Use on-device speech only** enabled for offline practice.
@@ -24,7 +33,7 @@ Use **Settings → Acoustic trigger → Practice safeword** with more than 10% b
 
 ## Batch 2A.2 — optional screen-off protection
 
-Enable **Motion confirmation**, unlock the vault and select **Settings → Arm screen-off protection** before locking. The notification identifies VAANI even in Notes mode. Use **Stop monitoring** there or in Settings. This session ends on SOS, disabling motion, starting a walkthrough, stopping the service or process death. There is no automatic rearm on reboot. Ordinary background app switching with the phone unlocked does not enable detection.
+Enable **Motion confirmation**, unlock the vault and select **Settings → Arm screen-off protection** before locking. The notification identifies VAANI on the lock screen. Use **Stop monitoring** there or in Settings. This session ends on SOS, disabling motion, starting a walkthrough, stopping the service or process death. There is no automatic rearm on reboot. Ordinary background app switching with the phone unlocked does not enable detection.
 
 * Requires Android 12+, wake-up variants of **both** accelerometer and gyroscope, a local Vosk pack or Android on-device speech, microphone permission and notifications. Install the selected speech language first. Hardware availability does not guarantee reliable event delivery or recognition. Unsupported devices retain foreground motion controls.
 * The user starts the foreground service while visible. It requests 50 Hz wake-up sensor streams with up to 250 ms batch latency while locked or noninteractive. Device FIFO support determines actual batching. There is no continuous CPU wake lock. A bounded partial wake lock covers each short speech window. No microphone input is requested by this monitor until a candidate gesture. A speech service can end the window early.
@@ -35,12 +44,12 @@ Enable **Motion confirmation**, unlock the vault and select **Settings → Arm s
 
 Start SOS with VAANI visible. The app attempts SMS first. With microphone permission, a foreground service can continue an active audio recording through app switches, rotation or screen lock. Allow notifications for the **Stop and seal** action, or reopen VAANI to stop. Video still stops on pause. Android or the user can terminate the service. It never automatically restarts or resends SMS.
 
-By default, motion and voice triggers require VAANI or Notes in the foreground. Continuous listening is off on new installs. Existing preferences are retained. Enable motion in Settings for gesture-first detection. Keep continuous listening off for this workflow. The app checks battery capacity and Android Battery Saver on motion and SOS. A recording keeps the limit selected at activation.
+By default, motion and voice triggers require VAANI in the foreground. Continuous listening is off on new installs. Existing preferences are retained. Enable motion in Settings for gesture-first detection. Keep continuous listening off for this workflow. The app checks battery capacity and Android Battery Saver on motion and SOS. A recording keeps the limit selected at activation.
 
 | Battery at trigger | Voice confirmation after motion | New SOS audio | Requested location interval |
 | --- | --- | --- | --- |
 | Above 20% | 15 seconds | 5 minutes maximum | 30 seconds |
-| 11–20% or Battery Saver above 10% | 8 seconds, continuous listening paused | 2 minutes maximum, audio analysis off | 60 seconds |
+| 11–20% or Battery Saver above 10% | 8 seconds, continuous listening paused | 2 minutes maximum | 60 seconds |
 | 6–10% | Off | Off | 110 seconds, network only |
 | 0–5% | Off, motion paused by default | Off | 110 seconds, network only |
 
@@ -69,7 +78,7 @@ Location sharing is optional. The SMS and audio entry use the same eligible fix 
 
 ## Local verification
 
-Use JDK 21, Android SDK 35 and Build Tools 34.0.0. Set ANDROID_HOME or configure local.properties. Run from the project root.
+Use JDK 21, Android SDK 36 and Build Tools 35.0.0. Set ANDROID_HOME or configure local.properties. Run from the project root.
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:bundleRelease
@@ -94,4 +103,4 @@ The app retains the prototype application ID. Use a dedicated device or profile 
 3. Try map-only use, disabled tracking, stale fixes, revoked permission and a fresh session. Check the actual received messages.
 4. Lock the device and reopen. Check the vault, Settings, previews and accessibility tree. Test credential availability on Android 9 and 10 before rollout.
 
-Further batches must address authentication compatibility, Play SDK and native library requirements, sensitive permissions, prototype features, disclosures, signing and real-device acceptance. No ads are integrated yet.
+Further batches must address authentication compatibility, Play declarations, privacy disclosures, signing and real-device acceptance. No ads are integrated yet.

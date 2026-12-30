@@ -56,9 +56,7 @@ fun Modifier.featureTarget(feature: FeatureHelp): Modifier {
 
 @Composable
 fun FeatureDescription(feature: FeatureHelp) {
-    val description = if (feature == FeatureHelp.DISGUISE)
-        stringResource(feature.description, stringResource(R.string.ui_personal))
-        else stringResource(feature.description)
+    val description = stringResource(feature.description)
     Text(description, style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

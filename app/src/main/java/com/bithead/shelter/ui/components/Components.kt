@@ -195,7 +195,6 @@ fun EvidenceCard(
     index: Long,
     timestamp: String,
     threatLabel: String,
-    threatScore: Int,
     lat: Double?,
     lng: Double?,
     chainHash: String,
@@ -213,11 +212,7 @@ fun EvidenceCard(
     modifier: Modifier = Modifier
 ) {
     val isAudio = mediaType.equals("AUDIO", ignoreCase = true)
-    val severity = when {
-        threatScore >= 70 -> ShelterDanger
-        threatScore >= 35 -> ShelterAmber
-        else -> ShelterSafe
-    }
+    val severity = ShelterBlue
     val isActive = playback.evidenceId == index
     var draggedPosition by remember(index) { mutableFloatStateOf(0f) }
     var isDragging by remember(index) { mutableStateOf(false) }
@@ -233,16 +228,6 @@ fun EvidenceCard(
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(severity.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(uiText("$threatScore"), color = severity, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(uiText("${mediaType.lowercase().replaceFirstChar { it.uppercase() }} evidence #$index"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(uiText(timestamp), style = MaterialTheme.typography.bodyMedium, color = ShelterTextDim)

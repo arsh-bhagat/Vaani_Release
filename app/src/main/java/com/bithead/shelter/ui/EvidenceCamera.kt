@@ -56,7 +56,7 @@ fun EvidenceCamera(
     var recording by remember { mutableStateOf<Recording?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { if (!permission) permissionLauncher.launch(Manifest.permission.CAMERA) }
+
     DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) recording?.stop()

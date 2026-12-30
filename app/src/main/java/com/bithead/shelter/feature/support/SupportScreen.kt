@@ -22,7 +22,7 @@ import com.bithead.shelter.ui.components.*
 import com.bithead.shelter.ui.theme.*
 
 @Composable
-internal fun SupportScreen(disguise: () -> Unit) {
+internal fun SupportScreen(quickExit: () -> Unit) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf("") }
     LazyColumn(state = LocalWalkthrough.current?.lists?.get(3) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -55,6 +55,6 @@ internal fun SupportScreen(disguise: () -> Unit) {
         listOf("Finding legal assistance" to "Explore NALSA's official assistance page for available services and eligibility.", "Digital privacy" to "Review app permissions and linked devices in your device settings. The official cybercrime portal provides reporting resources.", "Finding local care" to "Use device maps to search for nearby hospitals. In an emergency in India, open the dialer for 112.").forEach { (title, text) ->
             item { Panel(color = ShelterSurfaceRaised) { TextButton(onClick = { expanded = if (expanded == title) "" else title }) { Text(uiText(title), Modifier.weight(1f)); Icon(if (expanded == title) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null) }; if (expanded == title) Caption(text) } }
         }
-        item { Action("Quick exit to notes", Icons.Outlined.VisibilityOff, disguise, primary = false) }
+        item { Action("Lock and exit", Icons.Outlined.VisibilityOff, quickExit, primary = false) }
     }
 }

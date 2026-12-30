@@ -33,7 +33,7 @@ object UiLanguage {
 
 val LocalUiLanguage = staticCompositionLocalOf { "en" }
 
-/** Recompose in place: changing language must not restart recording or clear a Notes draft. */
+/** Recompose in place: changing language must not restart recording. */
 @Composable
 fun ProvideUiLanguage(content: @Composable () -> Unit) {
     val code by UiLanguage.language.collectAsStateWithLifecycle()

@@ -11,7 +11,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.bithead.shelter.MainActivity
-import com.bithead.shelter.ai.ThreatAnalyzer
 import com.bithead.shelter.core.security.Crypto
 import com.bithead.shelter.data.repositories.*
 import com.bithead.shelter.domain.usecases.PowerPolicy
@@ -73,8 +72,6 @@ class EmergencyRecordingService : Service() {
     private val job = SupervisorJob()
     private val scope = CoroutineScope(job + Dispatchers.Main.immediate)
     private var timer: Job? = null
-    private var analysis: Job? = null
-    private var analyzer: ThreatAnalyzer? = null
     private var raw: File? = null
     private var owner: Long? = null
 
@@ -158,16 +155,6 @@ class EmergencyRecordingService : Service() {
             }
             state.update { it.copy(started = true, label = "Audio evidence") }
             timer = scope.launch { delay(seconds * 1000L); finish() }
-            if (seconds == PowerPolicy.NORMAL.recordingSeconds) runCatching {
-                val model = ThreatAnalyzer(applicationContext)
-                analyzer = model
-                model.startListening()
-                analysis = scope.launch {
-                    model.liveResult.collect { value ->
-                        state.update { it.copy(label = value.label, score = value.score) }
-                    }
-                }
-            }
         } catch (_: Exception) {
             finish(true)
         }
@@ -195,9 +182,6 @@ class EmergencyRecordingService : Service() {
         if (active.id != id || active.sealing) return
         state.value = active.copy(sealing = true)
         timer?.cancel()
-        analysis?.cancel()
-        runCatching { analyzer?.close() }
-        analyzer = null
         val stopped = session.finish()
         val file = raw
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(id, true)) }

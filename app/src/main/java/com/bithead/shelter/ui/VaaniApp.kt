@@ -71,8 +71,8 @@ fun VaaniApp(
     walkthroughSessionId: String = "preview",
     walkthroughPending: Boolean, walkthroughEligible: Boolean,
     onWalkthroughActive: (Boolean) -> Unit, onWalkthroughHandled: (Boolean) -> Unit,
-    isEmergency: Boolean, isSealing: Boolean, safeword: String, threatLabel: String, threatScore: Int,
-    lat: Double?, lng: Double?, evidence: List<Evidence>, vaultUnlocked: Boolean,
+    isEmergency: Boolean, isSealing: Boolean, safeword: String,
+    evidence: List<Evidence>, vaultUnlocked: Boolean,
     mapLat: Double?, mapLng: Double?, mapAccuracyMeters: Float?, mapLocationTimestamp: Long?,
     biometricAvailable: Boolean, snackbarHostState: SnackbarHostState,
     onTrigger: () -> Unit, onEditSafeword: () -> Unit,
@@ -85,7 +85,7 @@ fun VaaniApp(
     listening: Boolean, listeningActive: Boolean, onListeningChange: (Boolean) -> Unit,
     gestureWakeMode: Boolean, gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onGestureWakeModeChange: (Boolean) -> Unit, onLockVault: () -> Unit, onVaultHidden: () -> Unit,
-    disguiseEnabled: Boolean, onDisguiseEnabledChange: (Boolean) -> Unit,
+    onQuickExit: () -> Unit = {}, onAudioAccess: () -> Unit = {}, onNotificationAccess: () -> Unit = {},
     onRefreshMapLocation: () -> Unit,
     trustedContacts: List<TrustedContact>, smsStatuses: List<ContactAlertStatus>,
     locationTracking: Boolean, cachedLocation: CachedLocation?,
@@ -107,9 +107,7 @@ fun VaaniApp(
     onRefreshSpeech: () -> Unit = {}, onDownloadSpeech: () -> Unit = {}, onPractice: () -> Unit = {}
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var disguised by rememberSaveable { mutableStateOf(disguiseEnabled) }
     var blackout by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
     var decoyDelay by rememberSaveable { mutableIntStateOf(0) }
     var decoyCall by rememberSaveable { mutableStateOf(false) }
     var showCamera by rememberSaveable { mutableStateOf(false) }
@@ -121,16 +119,8 @@ fun VaaniApp(
     var originOffset by rememberSaveable(key = "tour_origin_offset_$walkthroughSessionId") { mutableIntStateOf(0) }
     var showFeatureHelp by rememberSaveable { mutableStateOf(false) }
     var targetReady by remember { mutableStateOf(false) }
-    val accountPrefs = LocalContext.current.getSharedPreferences("vaani_account_setup", android.content.Context.MODE_PRIVATE)
-    var accountSetupDone by remember { mutableStateOf(accountPrefs.getBoolean("done", false)) }
-    // Google's picker pauses the Activity; keep the panel and its coroutine composed.
-    var accountSetupStarted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(walkthroughEligible) {
-        if (walkthroughEligible) accountSetupStarted = true
-    }
-    val accountSetupVisible = !accountSetupDone && accountSetupStarted && !isEmergency && !isSealing && !disguised && !blackout
-    val available = accountSetupDone && walkthroughEligible && !isEmergency && !isSealing && !disguised && !blackout &&
-        !showCamera && message == null && !decoyCall && decoyDelay == 0 && mediaPreviewState.evidenceId == null
+    val available = walkthroughEligible && !isEmergency && !isSealing && !blackout &&
+        !showCamera && !decoyCall && decoyDelay == 0 && mediaPreviewState.evidenceId == null
     val visibleTour = tourIndex >= -1 && available
     SideEffect { tour.active = tourIndex >= -1 }
     val configuration = LocalConfiguration.current
@@ -202,16 +192,15 @@ fun VaaniApp(
             replay = false
         }
     }
-    LaunchedEffect(isEmergency, isSealing, disguised, blackout, showCamera) {
-        if (tourIndex >= -1 && (isEmergency || isSealing || disguised || blackout || showCamera)) {
+    LaunchedEffect(isEmergency, isSealing, blackout, showCamera) {
+        if (tourIndex >= -1 && (isEmergency || isSealing || blackout || showCamera)) {
             tourIndex = -2
             onWalkthroughActive(false)
         }
     }
     DisposableEffect(Unit) { onDispose { onWalkthroughActive(false) } }
-    LaunchedEffect(disguiseEnabled) { disguised = disguiseEnabled }
-    LaunchedEffect(tab, disguised, blackout, vaultUnlocked) {
-        if (tab != 1 || disguised || blackout || !vaultUnlocked) onVaultHidden()
+    LaunchedEffect(tab, blackout, vaultUnlocked) {
+        if (tab != 1 || blackout || !vaultUnlocked) onVaultHidden()
     }
     LaunchedEffect(decoyDelay) {
         if (decoyDelay > 0) {
@@ -220,10 +209,9 @@ fun VaaniApp(
             decoyCall = true
         }
     }
-    val disguise = { onLockVault(); disguised = true }
-    val unlockDisguise = { tab = 0; disguised = false }
-    BackHandler(blackout || disguised || tab != 0) {
-        when { blackout -> blackout = false; disguised -> Unit; else -> tab = 0 }
+    val quickExit = { onLockVault(); tab = 0; onQuickExit() }
+    BackHandler(blackout || tab != 0) {
+        when { blackout -> blackout = false; else -> tab = 0 }
     }
     if (blackout) {
         Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
@@ -237,7 +225,7 @@ fun VaaniApp(
         }
         return
     }
-    if (showCamera && !disguised) {
+    if (showCamera) {
         EvidenceCamera(
             pendingDir = pendingEvidenceDir,
             incidentId = activeIncidentId,
@@ -263,36 +251,23 @@ fun VaaniApp(
         topBar = {
             Column {
             Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (disguised) {
-                    Column(
-                        Modifier.weight(1f).pointerInput(Unit) {
-                            detectTapGestures(onPress = {
-                                if (withTimeoutOrNull(2_000L) { tryAwaitRelease() } == null) unlockDisguise()
-                            })
-                        }
-                    ) {
-                        Text(uiText("PERSONAL"), style = MaterialTheme.typography.labelMedium, color = ShelterTextDim)
-                        Text(uiText("All Notes"), style = MaterialTheme.typography.titleLarge)
-                    }
-                } else {
-                    IconButton(onClick = disguise, modifier = Modifier.brutalBorder().background(SurfaceElevated)) {
-                        Icon(Icons.Outlined.Calculate, uiText("Show notes disguise"), tint = GoldPrimaryDim)
+                    IconButton(onClick = quickExit, modifier = Modifier.brutalBorder().background(SurfaceElevated)) {
+                        Icon(Icons.Outlined.Lock, uiText("Lock and exit"), tint = GoldPrimaryDim)
                     }
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(uiText("VAANI"), style = MaterialTheme.typography.labelMedium, color = ShelterBlueSoft)
-                        Text(uiText(listOf("Armed Operations", "Evidence / Vault", "Community Routes", "Support Network", "Discreet Settings")[tab].uppercase(Locale.ROOT)), style = MaterialTheme.typography.titleMedium)
+                        Text(uiText(listOf("Armed Operations", "Evidence / Vault", "Map", "Support Network", "Discreet Settings")[tab].uppercase(Locale.ROOT)), style = MaterialTheme.typography.titleMedium)
                     }
                     IconButton(onClick = { onLockVault(); blackout = true }) {
                         Icon(Icons.Outlined.VisibilityOff, uiText("Blackout display"), tint = TextMidGray)
                     }
                     Image(painterResource(R.drawable.vaani_mark), "VAANI", Modifier.size(40.dp).brutalBorder().clip(RoundedCornerShape(4.dp)))
-                }
             }
 
             }
         },
         bottomBar = {
-            if (!disguised) Column(Modifier.background(SurfaceLowest).navigationBarsPadding()) {
+            Column(Modifier.background(SurfaceLowest).navigationBarsPadding()) {
                 HorizontalDivider(color = BorderSubtle)
                 Row(Modifier.fillMaxWidth().featureTarget(FeatureHelp.NAVIGATION).selectableGroup()) {
                     tabs.forEachIndexed { i, title ->
@@ -317,29 +292,20 @@ fun VaaniApp(
         Box(Modifier.padding(padding).fillMaxSize().onGloballyPositioned {
             tour.viewport = Rect(it.positionInRoot(), it.size.toSize())
         }) {
-            if (disguised) NotesScreen(safeword, unlockDisguise)
-            else if (accountSetupVisible) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    GoogleAccountPanel {
-                        accountPrefs.edit().putBoolean("done", true).apply()
-                        accountSetupDone = true
-                    }
-                }
-            }
-            else when (tab) {
+            when (tab) {
                 0 -> EmergencyScreen(power, criticalGestures, pauseAtFive, recordingSeconds, recordingStarted, isEmergency, isSealing, safeword, alertMessage, listening, listeningActive, gestureWakeMode,
                     gestureWindowOpening, gestureWindowSecondsRemaining, onListeningChange, onEditSafeword, onTrigger,
-                    { tab = it }, disguise, { message = it }, decoyDelay, { if (it == 0) decoyCall = true else decoyDelay = it }, trustedContacts.size,
+                    { tab = it }, quickExit, decoyDelay, { if (it == 0) decoyCall = true else decoyDelay = it }, trustedContacts.size,
                     { showCamera = true }, { onLockVault(); blackout = true }, speechAvailable,
-                    threatLabel, threatScore, lat.takeIf { vaultUnlocked }, lng.takeIf { vaultUnlocked }, activeIncidentId)
+                    activeIncidentId)
                 1 -> VaultScreen(isEmergency, isSealing, evidence, vaultUnlocked, biometricAvailable,
                     onTrigger, onUnlockVault, onVerifyChain, playbackState, onPlaybackToggle, onPlaybackStop,
                     onPlaybackSeek, mediaPreviewState, onOpenMedia, onCloseMedia, onExport, onDeleteEvidence,
                     { onLockVault(); blackout = true }, { showCamera = true }, onImportMedia,
                     onLockVault, locationTracking, cachedLocation, smsStatuses, interruptedItems, onInterruptedAction)
-                2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation) { message = it }
-                3 -> SupportScreen(disguise)
-                4 -> SettingsScreen(power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech, onPractice)
+                2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation)
+                3 -> SupportScreen(quickExit)
+                4 -> SettingsScreen(power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, onAudioAccess, onNotificationAccess, quickExit, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech, onPractice)
             }
         }
     }
@@ -350,10 +316,6 @@ fun VaaniApp(
             targetReady && (tourIndex < 0 || tour.targets[walkthroughSteps[tourIndex].feature] != null), onStart = { targetReady = false; tourIndex = 0 }, onBack = { targetReady = false; tourIndex-- },
             onNext = { targetReady = false; if (tourIndex == walkthroughSteps.lastIndex) finishTour(true) else tourIndex++ },
             onSkip = { finishTour(false) })
-    }
-    message?.let { text ->
-        AlertDialog(onDismissRequest = { message = null }, title = { Text(uiText("VAANI")) }, text = { Text(uiText(text)) },
-            confirmButton = { TextButton(onClick = { message = null }) { Text(uiText("Got it")) } })
     }
     if (decoyCall) {
         val context = LocalContext.current

@@ -36,7 +36,6 @@ preferences = (ROOT / "app/src/main/java/com/bithead/shelter/ui/localization/UiL
 assert 'putString("ui_language", code)' in preferences
 for forbidden in ('putString("speech_language"', 'putString("user_safeword"', 'putString("memo"', 'Locale.setDefault', '.recreate('):
     assert forbidden not in preferences, forbidden
-notes = (ROOT / "app/src/main/java/com/bithead/shelter/ui/screens/NotesScreen.kt").read_text(encoding="utf-8")
-assert 'Text(note)' in notes and 'matchesNotesUnlock(value, safeword)' in notes
-assert 'uiText(note)' not in notes, "User notes are content, not interface copy"
+manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+assert "NotesAlias" not in manifest, "The release launcher must identify VAANI"
 print(f"Copy checks passed: {len(rows)} UI entries, {resource_count} walkthrough/mesh/account resources per locale, placeholders and preference isolation.")

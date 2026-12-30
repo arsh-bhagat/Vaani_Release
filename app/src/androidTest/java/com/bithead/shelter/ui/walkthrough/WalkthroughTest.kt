@@ -20,27 +20,11 @@ class WalkthroughTest {
 
     private var offered by mutableStateOf(true)
     private var eligible by mutableStateOf(true)
-    private var disguised by mutableStateOf(false)
     private var suppressed = false
     private var actions = 0
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private var originalSetupDone: Boolean? = null
-    private var setupPreferenceTouched = false
-
-    @After fun restoreAccountSetupPreference() {
-        if (setupPreferenceTouched) {
-            context.getSharedPreferences("vaani_account_setup", 0).edit().apply {
-                originalSetupDone?.let { putBoolean("done", it) } ?: remove("done")
-            }.commit()
-        }
-    }
-
-    private fun launchApp(setupDone: Boolean = true) {
-        val prefs = context.getSharedPreferences("vaani_account_setup", 0)
-        originalSetupDone = if (prefs.contains("done")) prefs.getBoolean("done", false) else null
-        setupPreferenceTouched = true
-        prefs.edit().putBoolean("done", setupDone).commit()
+    private fun launchApp() {
         compose.setContent {
             MaterialTheme {
                 VaaniApp(
@@ -48,7 +32,6 @@ class WalkthroughTest {
                     onWalkthroughActive = { suppressed = it },
                     onWalkthroughHandled = { offered = false },
                     isEmergency = false, isSealing = false, safeword = "TEST PHRASE",
-                    threatLabel = "Ready", threatScore = 0, lat = null, lng = null,
                     evidence = emptyList(), vaultUnlocked = false,
                     mapLat = null, mapLng = null, mapAccuracyMeters = null, mapLocationTimestamp = null,
                     biometricAvailable = false, snackbarHostState = remember { SnackbarHostState() },
@@ -61,7 +44,7 @@ class WalkthroughTest {
                     listening = false, listeningActive = false, onListeningChange = { actions++ },
                     gestureWakeMode = true, gestureWindowOpening = false, gestureWindowSecondsRemaining = 0,
                     onGestureWakeModeChange = { actions++ }, onLockVault = {}, onVaultHidden = {},
-                    disguiseEnabled = disguised, onDisguiseEnabledChange = { actions++ }, onRefreshMapLocation = { actions++ },
+                    onQuickExit = { actions++ }, onRefreshMapLocation = { actions++ },
                     trustedContacts = emptyList(), smsStatuses = emptyList(), locationTracking = false, cachedLocation = null,
                     onAddContact = { _, _ -> actions++ }, onRemoveContact = { actions++ },
                     onPickContact = { actions++ }, onLocationTrackingChange = { actions++ },
@@ -73,19 +56,11 @@ class WalkthroughTest {
         }
     }
 
-    @Test fun accountSetupSurvivesPickerPauseAndCanBeSkippedBeforeTour() {
-        launchApp(setupDone = false)
-        compose.onNodeWithText("Sign in with Google").assertIsDisplayed()
-        compose.onNodeWithText("Start walkthrough").assertDoesNotExist()
-        compose.runOnIdle { eligible = false }
-        compose.onNodeWithText("Continue without an account").assertIsDisplayed()
-        compose.runOnIdle { eligible = true }
-        compose.onNodeWithText("Continue without an account").performClick()
+    @Test fun firstUseShowsTourWithoutAccountSetup() {
+        launchApp()
+        compose.onNodeWithText("Sign in with Google").assertDoesNotExist()
         compose.onNodeWithText("Start walkthrough").assertIsDisplayed()
-        compose.runOnIdle {
-            assertTrue(context.getSharedPreferences("vaani_account_setup", 0).getBoolean("done", false))
-            assertEquals(0, actions)
-        }
+        compose.runOnIdle { assertEquals(0, actions) }
     }
 
     @Test fun firstUseTourAndReplayNeverInvokeFeatureActions() {
@@ -150,26 +125,10 @@ class WalkthroughTest {
         compose.runOnIdle { assertFalse(suppressed); assertEquals(0, actions) }
     }
 
-    @Test fun typedConfiguredSafewordLeavesNotesWithoutActivatingFeatures() {
+    @Test fun quickExitLocksAndLeavesTheApp() {
         offered = false
-        disguised = true
         launchApp()
-        compose.onNode(hasSetTextAction()).performTextInput("  test phrase  ")
-        compose.onNodeWithText("All Notes").assertDoesNotExist()
-        compose.onNodeWithText("ARMED OPERATIONS").assertIsDisplayed()
-        compose.runOnIdle {
-            assertEquals(0, actions)
-            assertTrue(disguised)
-        }
-    }
-
-    @Test fun deferredOfferInNotesDoesNotActivateSuppression() {
-        disguised = true
-        launchApp()
-        compose.onNodeWithTag("walkthrough_overlay").assertDoesNotExist()
-        compose.runOnIdle { assertTrue(offered); assertFalse(suppressed) }
-        compose.onNodeWithText("PERSONAL").performTouchInput { longClick(durationMillis = 2200L) }
-        compose.onNodeWithText("Start walkthrough").assertIsDisplayed()
-        compose.runOnIdle { assertTrue(suppressed); assertEquals(0, actions) }
+        compose.onNodeWithContentDescription("Lock and exit").performClick()
+        compose.runOnIdle { assertTrue(actions > 0) }
     }
 }

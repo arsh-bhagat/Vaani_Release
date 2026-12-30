@@ -68,7 +68,8 @@ import com.bithead.shelter.services.speech.VoskSpeechEngine
 import com.bithead.shelter.services.LocationCache
 import com.bithead.shelter.services.LocationTrackingService
 import com.bithead.shelter.core.security.Crypto
-import com.bithead.shelter.core.security.AppDisguiseManager
+import com.bithead.shelter.core.permissions.FeatureAccess
+import com.bithead.shelter.core.permissions.AccessDisclosure
 import com.bithead.shelter.sensors.MotionThreatDetector
 import com.bithead.shelter.ui.VaaniApp
 import com.bithead.shelter.ui.components.EvidencePlaybackState
@@ -206,7 +207,8 @@ class MainActivity : FragmentActivity() {
     private var speechRequestInFlight = false
     private var safewordActivationPending = false
     private var pendingGestureEnable = false
-    private var disguiseEnabled by mutableStateOf(false)
+    private var disclosure by mutableStateOf<FeatureAccess?>(null)
+    private var pendingVoiceEnable = false
     private var playbackState by mutableStateOf(EvidencePlaybackState())
     private var mediaPreviewState by mutableStateOf(EvidenceMediaPreviewState())
     private var foreground by mutableStateOf(false)
@@ -214,7 +216,7 @@ class MainActivity : FragmentActivity() {
     private var walkthroughPending by mutableStateOf(true)
     private var walkthroughActive = false
     private var permissionsPending by mutableStateOf(false)
-    // A deferred offer (for example in Notes) must not disable protection.
+
     private val practice = com.bithead.shelter.services.speech.SafewordPractice()
     private val recognitionSuppressed: Boolean get() = walkthroughActive || practice.visible
     private var restartListeningJob: Job? = null
@@ -269,9 +271,6 @@ class MainActivity : FragmentActivity() {
         pauseAtFive = preferences.getBoolean("pause_at_five", true)
         power = readPowerPolicy()
         gestureWakeMode = getSharedPreferences("shelter_prefs", MODE_PRIVATE).getBoolean("gesture_wake_mode", false)
-        disguiseEnabled = AppDisguiseManager.isEnabled(this)
-        AppDisguiseManager.applyLauncherState(this, disguiseEnabled)
-        if (!walkthroughPending && !walkthroughActive) requestPermissionsIfNeeded()
         gestureDetector = MotionThreatDetector(this, canDetect = {
             !recognitionSuppressed && gestureWakeMode && foreground &&
                 captureState == CaptureState.IDLE && !gestureWindowPending && !safewordActivationPending
@@ -325,20 +324,14 @@ class MainActivity : FragmentActivity() {
                     walkthroughEligible = foreground && !permissionsPending && !showSafewordDialog,
                     onWalkthroughActive = { setWalkthroughActive(it) },
                     onWalkthroughHandled = { completed ->
-                        val wasPending = walkthroughPending
                         walkthroughPreferences.handle(completed)
                         walkthroughPending = false
                         setWalkthroughActive(false)
-                        if (wasPending) requestPermissionsIfNeeded()
                     },
                     alertMessage = emergencyModel.message(smsStatuses),
                     isEmergency = recording.id != null && !recording.sealing,
                     isSealing = startupBusy || recording.sealing,
                     safeword = safewordState,
-                    threatLabel = recording.label,
-                    threatScore = recording.score,
-                    lat = null,
-                    lng = null,
                     mapLat = communityLat,
                     mapLng = communityLng,
                     mapAccuracyMeters = communityAccuracy,
@@ -368,8 +361,13 @@ class MainActivity : FragmentActivity() {
                     onAddContact = { name, number -> addTrustedContact(name, number) },
                     onRemoveContact = { number -> trustedContacts = TrustedContacts.remove(this, number) },
                     onPickContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
-                    onLocationTrackingChange = { updateLocationTracking(it) },
-                    onRequestSmsPermission = { ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.SEND_SMS), 11) },
+                    onLocationTrackingChange = { if (it) disclosure = FeatureAccess.TRACK else updateLocationTracking(false) },
+                    onRequestSmsPermission = { disclosure = FeatureAccess.SMS },
+                    onAudioAccess = { disclosure = FeatureAccess.AUDIO },
+                    onNotificationAccess = { disclosure = FeatureAccess.NOTIFY },
+                    onLockVault = { stopEvidencePlayback(); closeMediaPreview(); vaultUnlocked = false },
+                    onVaultHidden = { stopEvidencePlayback(); closeMediaPreview() },
+                    onQuickExit = { moveTaskToBack(true) },
                     onImportMedia = { mediaPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                     pendingEvidenceDir = File(filesDir, "pending"),
                     activeIncidentId = activeIncidentId,
@@ -383,12 +381,18 @@ class MainActivity : FragmentActivity() {
                     gestureWindowOpening = gestureWindowOpening,
                     gestureWindowSecondsRemaining = gestureWindowSecondsRemaining,
                     onGestureWakeModeChange = { updateGestureWakeMode(it) },
-                    disguiseEnabled = disguiseEnabled,
-                    onDisguiseEnabledChange = { updateAppDisguise(it) },
-                    onLockVault = { stopEvidencePlayback(); closeMediaPreview(); vaultUnlocked = false },
-                    onVaultHidden = { stopEvidencePlayback(); closeMediaPreview() },
-                    onRefreshMapLocation = { refreshCommunityLocation() }
+                    onRefreshMapLocation = { disclosure = FeatureAccess.MAP }
                 )
+                disclosure?.let { access ->
+                    AccessDisclosure(access, ::dismissAccess) {
+                        disclosure = null
+                        if (granted(access)) completeAccess(access, true)
+                        else {
+                            permissionsPending = true
+                            ActivityCompat.requestPermissions(this, access.permissions.toList().toTypedArray(), access.code)
+                        }
+                    }
+                }
                 practice.message?.let { message ->
                     com.bithead.shelter.ui.components.SafewordPracticeDialog(
                         message, safewordState, practice.listening || power.smsOnly, SpeechPreferences.offlineSpeechOnly.value,
@@ -437,24 +441,34 @@ class MainActivity : FragmentActivity() {
         initSpeechRecognizer()
     }
 
-    private fun requestPermissionsIfNeeded() {
-        val needed = mutableListOf<String>()
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            needed += Manifest.permission.RECORD_AUDIO
+    private fun dismissAccess() {
+        disclosure = null
+        pendingGestureEnable = false
+        pendingVoiceEnable = false
+    }
+
+    private fun granted(access: FeatureAccess) = !access.supported || access.permissions.any {
+        checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun completeAccess(access: FeatureAccess, allowed: Boolean) {
+        val gesture = pendingGestureEnable
+        val voice = pendingVoiceEnable
+        dismissAccess()
+        if (!allowed) {
+            lifecycleScope.launch { snackbarHostState.showSnackbar("Permission declined. You can change access in Android settings.") }
+            return
         }
-        if (!hasLocationPermission()) {
-            // Android 12+ requires both permissions in the same request so the
-            // system can offer the user its Precise / Approximate choice.
-            needed += Manifest.permission.ACCESS_FINE_LOCATION
-            needed += Manifest.permission.ACCESS_COARSE_LOCATION
-        }
-        if (Build.VERSION.SDK_INT >= 33 && ActivityCompat.checkSelfPermission(this,
-                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            needed += Manifest.permission.POST_NOTIFICATIONS
-        }
-        if (needed.isNotEmpty()) {
-            permissionsPending = true
-            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 10)
+        when (access) {
+            FeatureAccess.AUDIO -> {
+                initSpeechRecognizer()
+                if (gesture) updateGestureWakeMode(true)
+                if (voice) updateListeningEnabled(true)
+            }
+            FeatureAccess.TRACK -> if (foreground) updateLocationTracking(true) else pendingTrackingEnable = true
+            FeatureAccess.MAP -> refreshCommunityLocation()
+            FeatureAccess.SMS -> lifecycleScope.launch { snackbarHostState.showSnackbar("SMS alerts are ready") }
+            FeatureAccess.NOTIFY -> Unit
         }
     }
 
@@ -558,12 +572,6 @@ class MainActivity : FragmentActivity() {
         timestampMillis = time.takeIf { it > 0L } ?: System.currentTimeMillis()
     )
 
-    private fun updateAppDisguise(enabled: Boolean) {
-        if (enabled) stopEvidencePlayback()
-        AppDisguiseManager.setEnabled(this, enabled)
-        disguiseEnabled = enabled
-    }
-
     private fun refreshCommunityLocation() {
         communityLocationJob?.cancel()
         communityLocationJob = lifecycleScope.launch {
@@ -589,18 +597,9 @@ class MainActivity : FragmentActivity() {
             stopService(Intent(this, LocationTrackingService::class.java))
             return
         }
-        if (!hasLocationPermission()) {
-            pendingTrackingEnable = true
-            ActivityCompat.requestPermissions(this,
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 10)
-            return
-        }
+        if (!hasLocationPermission()) return
         LocationCache.setEnabled(true)
         startLocationProtection()
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 12)
-        }
     }
 
     private fun startLocationProtection() {
@@ -1068,7 +1067,10 @@ class MainActivity : FragmentActivity() {
         if (enabled && (speechRecognizer == null ||
                 ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)) {
             lifecycleScope.launch { snackbarHostState.showSnackbar("Enable microphone access and a speech recognition service to listen for your safeword") }
-            requestPermissionsIfNeeded()
+            if (!granted(FeatureAccess.AUDIO)) {
+                pendingVoiceEnable = true
+                disclosure = FeatureAccess.AUDIO
+            }
             return
         }
         continuousPreference = enabled
@@ -1093,7 +1095,7 @@ class MainActivity : FragmentActivity() {
         }
         if (enabled && !power.smsOnly && ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingGestureEnable = true
-            requestPermissionsIfNeeded()
+            disclosure = FeatureAccess.AUDIO
             return
         }
         if (enabled && motionAllowed && foreground && !gestureDetector.start()) {
@@ -1117,13 +1119,17 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         foreground = true
+        if (pendingTrackingEnable) {
+            pendingTrackingEnable = false
+            updateLocationTracking(true)
+        }
         power = readPowerPolicy()
         ContextCompat.registerReceiver(this, batteryReceiver, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
             addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         if (LocationCache.trackingEnabled.value && !hasLocationPermission()) updateLocationTracking(false)
         checkBiometricAvailability()
-        if (recognitionSuppressed || (walkthroughPending && !disguiseEnabled)) return
+        if (recognitionSuppressed || walkthroughPending) return
         if (speechRecognizer == null && !power.smsOnly) initSpeechRecognizer()
         val sensorStarted = if (gestureWakeMode && motionAllowed) gestureDetector.start() else true
         if (gestureWakeMode && !sensorStarted) {
@@ -1139,32 +1145,8 @@ class MainActivity : FragmentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         permissionsPending = false
-        if (requestCode == 10) {
-            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                continuousPreference = false
-                if (pendingGestureEnable) {
-                    gestureWakeMode = false
-                    pendingGestureEnable = false
-                    getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit()
-                        .putBoolean("gesture_wake_mode", false)
-                        .putBoolean("listening", false)
-                        .apply()
-                    lifecycleScope.launch { snackbarHostState.showSnackbar("Gesture-Wake needs microphone permission") }
-                }
-            } else {
-                initSpeechRecognizer()
-                if (pendingGestureEnable) updateGestureWakeMode(true)
-            }
-            if (hasLocationPermission()) refreshCommunityLocation()
-            if (pendingTrackingEnable && hasLocationPermission()) {
-                pendingTrackingEnable = false
-                updateLocationTracking(true)
-            }
-        } else if (requestCode == 11) {
-            lifecycleScope.launch {
-                snackbarHostState.showSnackbar(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-                    "SMS alerts are ready" else "SMS permission denied — emergency recording still works")
-            }
+        FeatureAccess.entries.firstOrNull { it.code == requestCode }?.let {
+            completeAccess(it, granted(it))
         }
     }
 

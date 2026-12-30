@@ -117,7 +117,6 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
                     index = entry.id,
                     timestamp = dateFormat.format(Date(entry.createdAt)),
                     threatLabel = entry.threatLabel,
-                    threatScore = entry.threatScore,
                     lat = entry.latitude,
                     lng = entry.longitude,
                     chainHash = entry.sha256,

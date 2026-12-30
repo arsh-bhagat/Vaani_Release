@@ -20,6 +20,7 @@ fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (S
     onRefreshSpeech: () -> Unit, onDownloadSpeech: () -> Unit, enabled: Boolean) {
     val languageCode by SpeechPreferences.language.collectAsStateWithLifecycle()
     val offlineOnly by SpeechPreferences.offlineSpeechOnly.collectAsStateWithLifecycle()
+    var confirmNetwork by remember { mutableStateOf(false) }
     var showLanguages by remember { mutableStateOf(false) }
     var confirmPhrase by remember { mutableStateOf(false) }
     val language = LanguageCatalog.get(languageCode)
@@ -33,7 +34,7 @@ fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (S
         HorizontalDivider()
         Text(uiText(speechStatus))
         Row {
-            Checkbox(offlineOnly, { SpeechPreferences.setOfflineSpeechOnly(it) }, enabled = enabled)
+            Checkbox(offlineOnly, { if (it) SpeechPreferences.setOfflineSpeechOnly(true) else confirmNetwork = true }, enabled = enabled)
             Text(uiText("Use on-device speech only"), Modifier.weight(1f))
         }
         Text(uiText("Turning this off allows your device speech service to use the network and potentially send microphone audio for recognition."))
@@ -54,6 +55,16 @@ fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (S
         }
         Text(uiText("Changing speech language never changes your saved safeword. Only the saved phrase is a trigger."))
     }
+    if (confirmNetwork) AlertDialog(
+        onDismissRequest = { confirmNetwork = false },
+        title = { Text(uiText("Voice recognition")) },
+        text = { Text(uiText("Turning this off allows your device speech service to use the network and potentially send microphone audio for recognition.")) },
+        confirmButton = { TextButton(onClick = {
+            confirmNetwork = false
+            SpeechPreferences.setOfflineSpeechOnly(false)
+        }) { Text(uiText("Continue")) } },
+        dismissButton = { TextButton(onClick = { confirmNetwork = false }) { Text(uiText("Cancel")) } }
+    )
     if (showLanguages) AlertDialog(onDismissRequest = { showLanguages = false },
         title = { Text(uiText("Choose speech language")) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) {

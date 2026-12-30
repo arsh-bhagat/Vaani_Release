@@ -42,10 +42,7 @@ for (const [filter, expected] of [
   window.setSignalFilter(filter);
   for (const group of groups) assert.equal(layers.has(group), expected.includes(group), filter);
 }
-assert.equal(patrol.items.length, 2);
-assert.equal(haven.items.length, 1);
-assert.equal(corridor.items[0].options.color, '#c9a227');
-assert.equal(corridor.items[0].options.weight, 4);
+for (const group of groups) assert.equal(group.items.length, 0, 'No invented safety overlays');
 window.setDangerZones([{ lat: 28.6, lng: 77.2, radius: 200, level: 'high', title: '<unsafe>', detail: 'Sample' }]);
 assert.equal(risk.items.length, 3);
 assert.equal(risk.items.find(x => x.kind === 'polyline').options.dashArray, '8 6');
@@ -63,4 +60,4 @@ for (const [language, expected] of [['hi', 'आप यहाँ हैं'], ['m
   assert.equal(layers.has(risk), true, 'Translated copy must preserve canonical filter IDs');
   assert(user.popup.includes('20'), 'Localized accuracy keeps its measurement');
 }
-console.log('Map checks passed: filters, markers, routes, validation, GPS cleanup and English/Hindi/Marathi labels.');
+console.log('Map checks passed: filters, markers, empty default layers, validation, GPS cleanup and English/Hindi/Marathi labels.');
