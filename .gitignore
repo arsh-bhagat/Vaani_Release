@@ -1,0 +1,56 @@
+# Built application files
+*.apk
+*.ap_
+*.aab
+
+# Android SDK (local)
+.android-sdk/
+.android-run/
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+
+# Gradle files
+.gradle/
+.gradle-project/
+build/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Android Studio
+*.iml
+.idea/
+.navigation/
+captures/
+
+# Keystore files
+*.jks
+*.keystore
+
+# External native build folder
+.cxx/
+.externalNativeBuild/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Claude to Codex export bundle
+/claude-to-codex-export/
+/claude-to-codex-export.zip
+
+# Local motion datasets, training outputs and Python caches
+/motion-dataset/
+/motion-dataset.npz
+/motion-output/
+/.venv-motion/
+__pycache__/
