@@ -23,18 +23,23 @@ object LanguageCatalog {
 
 /** Literal phrase matching with Unicode boundaries; never an implicit extra emergency trigger. */
 object SafewordMatcher {
+    // Preserve combining marks and script-specific spelling. Punctuation separates words.
+    private val separators = Regex("""[\p{P}\p{Z}\s]+""")
+    private val spoken = Regex("""[\p{L}\p{N}]""")
     private fun normalize(value: String) = Normalizer.normalize(value, Normalizer.Form.NFKC)
-        .lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
+        .lowercase(Locale.ROOT).replace(separators, " ").trim()
+
+    fun valid(phrase: String) = spoken.containsMatchIn(normalize(phrase))
 
     fun matchesExactly(text: String, phrase: String): Boolean {
         val target = normalize(phrase)
-        return target.isNotEmpty() && normalize(text) == target
+        return spoken.containsMatchIn(target) && normalize(text) == target
     }
 
+    /** Only the first, highest-ranked final transcript is eligible. */
     fun matches(transcripts: List<String>?, phrase: String): Boolean {
+        val best = transcripts?.firstOrNull() ?: return false
         val target = normalize(phrase)
-        if (target.isEmpty()) return false
-        val pattern = Regex("(?<![\\p{L}\\p{M}\\p{N}])${Regex.escape(target)}(?![\\p{L}\\p{M}\\p{N}])")
-        return transcripts?.any { pattern.containsMatchIn(normalize(it)) } == true
+        return spoken.containsMatchIn(target) && " ${normalize(best)} ".contains(" $target ")
     }
 }

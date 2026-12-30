@@ -430,7 +430,7 @@ fun SafewordDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> U
             )
         },
         confirmButton = {
-            TextButton(onClick = { if (text.isNotBlank()) onSave(text) }) { Text(uiText("Save"), color = ShelterBlue) }
+            TextButton(enabled = com.bithead.shelter.ai.SafewordMatcher.valid(text), onClick = { onSave(text) }) { Text(uiText("Save"), color = ShelterBlue) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = uiText("Cancel"), tint = ShelterTextDim, modifier = Modifier.size(16.dp)) }

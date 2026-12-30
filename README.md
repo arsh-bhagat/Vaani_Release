@@ -2,6 +2,15 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 2A.3B — safeword practice and trigger rules
+
+Use **Settings → Acoustic trigger → Practice safeword** with more than 10% battery and screen-off monitoring stopped. Press **Start practice**, wait for the microphone indicator, then say your saved phrase. The dialog shows whether the phrase matched. It uses the selected foreground speech engine. Keep **Use on-device speech only** enabled for offline practice.
+
+* The practice listener has no alert or evidence actions. Automatic triggers are paused for the entire dialog, including after a result. Close the dialog to resume your configured foreground protection. Leaving the app ends practice. Re-arm screen-off monitoring separately if needed.
+* Each attempt has a 15-second limit, or 8 seconds in power saving, including microphone setup. A battery mode change cancels the current attempt. If audio fails, check the microphone permission and close competing audio apps. Use **Check voice support** to retry after a persistent speech error.
+* Foreground, locked and practice listeners accept the highest-ranked final transcript only. The complete saved phrase must occur as consecutive words. Case, punctuation separators and extra spaces are normalized. For example, “bring the blue umbrella” matches “blue umbrella” while “blueberry umbrella” does not. A lower-ranked alternative or a partial result cannot trigger SOS. This can delay activation or miss speech if recognition never finalizes.
+* Practice checks the phrase only. It does not verify SMS delivery, location, screen-off operation or recording. Physical device validation is still pending.
+
 ## Batch 2A.3A — offline speech engines
 
 **Use on-device speech only** defaults to on. Foreground recognition and the armed screen-off monitor share an engine selector. Screen-off mode always forces offline recognition. Turning off the offline preference explicitly selects the Android speech provider for foreground listening and may send audio over the network.

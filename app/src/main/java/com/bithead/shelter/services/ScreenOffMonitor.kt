@@ -36,6 +36,7 @@ internal object ScreenOffSession {
     const val CHANNEL = "screen_off_motion"
     const val FAILED = "Screen-off monitoring stopped. Check sensors, notifications and offline speech."
     val active = MutableStateFlow(false)
+    var practicing = false
     val error = MutableStateFlow<String?>(null)
     val gate = CriticalGestureGate()
 
@@ -108,7 +109,7 @@ internal class ScreenOffMonitor(
     fun start() {
         manager.createNotificationChannel(NotificationChannel(ScreenOffSession.CHANNEL,
             tr("VAANI screen-off protection"), NotificationManager.IMPORTANCE_LOW))
-        check(ScreenOffSession.unavailable(service) == null)
+        check(!ScreenOffSession.practicing && ScreenOffSession.unavailable(service) == null)
         val special = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(service, notificationId, notification("Armed for screen off"),
             special or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -166,19 +167,18 @@ internal class ScreenOffMonitor(
         recognizer = speech
         handler.postDelayed({ if (recognizer === speech) refresh() }, duration)
         speech.setRecognitionListener(object : RecognitionListener {
-            private fun handle(data: Bundle?, final: Boolean) {
+            override fun onResults(results: Bundle?) {
                 if (recognizer !== speech) return
                 val phrase = prefs.getString("user_safeword", "HELP").orEmpty()
                 if (SystemClock.elapsedRealtime() >= deadline || !locked) return refresh()
                 if (phrase.isNotBlank() && SafewordMatcher.matches(
-                        data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION), phrase)) activate()
-                else if (final) refresh()
+                        results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION), phrase)) activate()
+                else refresh()
             }
             override fun onReadyForSpeech(params: Bundle?) {
                 if (recognizer === speech) manager.notify(notificationId, notification("Microphone listening"))
             }
-            override fun onResults(results: Bundle?) = handle(results, true)
-            override fun onPartialResults(partialResults: Bundle?) = handle(partialResults, false)
+            override fun onPartialResults(partialResults: Bundle?) {}
             override fun onError(error: Int) {
                 if (recognizer !== speech) return
                 if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
@@ -193,14 +193,16 @@ internal class ScreenOffMonitor(
         speech.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, LanguageCatalog.get(SpeechPreferences.language.value).speechLocale)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         })
     }
 
     private fun activate() {
         if (closed || !locked || !allowed() || Recording.state.value.id != null) return refresh()
         val current = service.readPowerPolicy()
-        if (policy.smsOnly && !current.smsOnly) return refresh()
+        if (policy.smsOnly && (!current.smsOnly || !current.motionAllowed(
+                prefs.getBoolean("critical_gestures", false), prefs.getBoolean("pause_at_five", true)))) return refresh()
+        cancelVoice()
         val id = System.currentTimeMillis()
         val permitted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             .any { service.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }

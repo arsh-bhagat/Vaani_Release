@@ -177,6 +177,8 @@ class MainActivity : FragmentActivity() {
         val next = readPowerPolicy()
         if (power == next) return
         power = next
+        if (practice.visible) practice.finish(if (power.smsOnly) "Practice requires more than 10% battery."
+            else "Press Start and wait for the microphone before speaking.")
         criticalGate.reset()
         cancelSafewordSession()
         if (!foreground || recognitionSuppressed) return
@@ -213,7 +215,8 @@ class MainActivity : FragmentActivity() {
     private var walkthroughActive = false
     private var permissionsPending by mutableStateOf(false)
     // A deferred offer (for example in Notes) must not disable protection.
-    private val recognitionSuppressed: Boolean get() = walkthroughActive
+    private val practice = com.bithead.shelter.services.speech.SafewordPractice()
+    private val recognitionSuppressed: Boolean get() = walkthroughActive || practice.visible
     private var restartListeningJob: Job? = null
     private var safewordWindowJob: Job? = null
     private var gestureRecognitionRestartJob: Job? = null
@@ -314,8 +317,9 @@ class MainActivity : FragmentActivity() {
                     speechStatus = speechStatus,
                     speechAvailable = speechReady,
                     onUseSuggestedSafeword = { saveSafeword(it) },
-                    onRefreshSpeech = { cancelSafewordSession(); initSpeechRecognizer() },
+                    onRefreshSpeech = { initSpeechRecognizer(checkModel = true) },
                     onDownloadSpeech = { downloadSpeechModel() },
+                    onPractice = ::openPractice,
                     walkthroughSessionId = walkthroughSessionId,
                     walkthroughPending = walkthroughPending,
                     walkthroughEligible = foreground && !permissionsPending && !showSafewordDialog,
@@ -385,6 +389,12 @@ class MainActivity : FragmentActivity() {
                     onVaultHidden = { stopEvidencePlayback(); closeMediaPreview() },
                     onRefreshMapLocation = { refreshCommunityLocation() }
                 )
+                practice.message?.let { message ->
+                    com.bithead.shelter.ui.components.SafewordPracticeDialog(
+                        message, safewordState, practice.listening || power.smsOnly, SpeechPreferences.offlineSpeechOnly.value,
+                        ::startPractice, ::closePractice
+                    )
+                }
                 if (showSafewordDialog) {
                     SafewordDialog(
                         current = safewordState,
@@ -420,7 +430,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun saveSafeword(newWord: String) {
-        if (newWord.isBlank()) return
+        if (!SafewordMatcher.valid(newWord)) return
         cancelSafewordSession()
         safewordState = newWord.trim()
         getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit().putString("user_safeword", safewordState).apply()
@@ -656,7 +666,47 @@ class MainActivity : FragmentActivity() {
 
     // ---- Safeword voice trigger ----------------------------------------------
 
-    private fun initSpeechRecognizer(forMotionWindow: Boolean = false) {
+    private fun releaseLiveSpeech() {
+        speechEpoch++
+        cancelSafewordSession()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        speechReady = false
+    }
+
+    private fun openPractice() {
+        refreshPower()
+        if (!foreground || recognitionSuppressed || power.smsOnly || ScreenOffSession.active.value ||
+            captureState != CaptureState.IDLE || safewordActivationPending || gestureWindowPending) return
+        ScreenOffSession.practicing = true
+        practice.open()
+        criticalGate.reset()
+        gestureDetector.stop()
+        stopEvidencePlayback()
+        releaseLiveSpeech()
+    }
+
+    private fun startPractice() {
+        refreshPower()
+        if (!practice.visible || !foreground || power.smsOnly || ScreenOffSession.active.value ||
+            captureState != CaptureState.IDLE || walkthroughActive) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            practice.finish(com.bithead.shelter.services.speech.SafewordPractice.UNAVAILABLE)
+            return
+        }
+        practice.start(this, speechIntent(), safewordState, power.listeningSeconds)
+    }
+
+    private fun closePractice() {
+        practice.finish()
+        ScreenOffSession.practicing = false
+        if (!foreground || recognitionSuppressed) return
+        if (gestureWakeMode && motionAllowed) gestureDetector.start()
+        if (!power.smsOnly) initSpeechRecognizer()
+    }
+
+    private fun initSpeechRecognizer(forMotionWindow: Boolean = false, checkModel: Boolean = false) {
+        if (practice.visible) return
         cancelSafewordSession()
         val epoch = ++speechEpoch
         if (forMotionWindow) {
@@ -685,7 +735,7 @@ class MainActivity : FragmentActivity() {
         speechRecognizer = recognizer.apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    if (epoch != speechEpoch) return
+                    if (epoch != speechEpoch || !speechRequestInFlight) return
                     speechRequestInFlight = false
                     if (recognitionSuppressed || !foreground ||
                         !ListeningPolicy.mayListen(listeningEnabled, gestureWakeMode, gestureWindowPending) || captureState != CaptureState.IDLE) {
@@ -709,7 +759,7 @@ class MainActivity : FragmentActivity() {
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
                 override fun onError(error: Int) {
-                    if (epoch != speechEpoch) return
+                    if (epoch != speechEpoch || (!speechRequestInFlight && !safewordListeningActive)) return
                     if (Build.VERSION.SDK_INT >= 31 && (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
                         speechReady = false
                         speechStatus = "The selected speech language is unavailable. Download its speech model or choose another language."
@@ -726,11 +776,16 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     } else if (captureState == CaptureState.IDLE) {
-                        restartSafewordListening()
+                        if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                            restartSafewordListening()
+                        } else {
+                            speechReady = false
+                            speechStatus = speechErrorMessage(error)
+                        }
                     }
                 }
                 override fun onResults(results: Bundle?) {
-                    if (epoch != speechEpoch) return
+                    if (epoch != speechEpoch || !safewordListeningActive) return
                     val wasGestureWindow = gestureWakeMode && gestureWindowPending
                     val matched = checkSafewordMatches(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
                     speechRequestInFlight = false
@@ -740,14 +795,16 @@ class MainActivity : FragmentActivity() {
                     }
                     if (captureState == CaptureState.IDLE && !matched) restartSafewordListening()
                 }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    if (epoch != speechEpoch) return
-                    checkSafewordMatches(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
-                }
+                override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
         }
         if (recognizer is VoskSpeechEngine) {
+            if (!forMotionWindow && !checkModel && (!listeningEnabled && !gestureWakeMode || power.smsOnly)) {
+                speechStatus = "Offline model selected. Check voice support to load it."
+                speechReady = true
+                return
+            }
             speechStatus = "Preparing offline voice recognition…"
             recognizer.prepare { ready ->
                 if (epoch == speechEpoch) {
@@ -764,7 +821,7 @@ class MainActivity : FragmentActivity() {
     private fun speechIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, LanguageCatalog.get(SpeechPreferences.language.value).speechLocale)
-        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, SpeechPreferences.offlineSpeechOnly.value)
     }
 
@@ -831,6 +888,7 @@ class MainActivity : FragmentActivity() {
     private fun speechErrorMessage(error: Int): String = when (error) {
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
             "Safeword not heard — gesture remains armed"
+        SpeechRecognizer.ERROR_AUDIO -> com.bithead.shelter.services.speech.SafewordPractice.UNAVAILABLE
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
             "Speech recognizer was busy — wait a moment and jerk again"
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
@@ -1066,6 +1124,7 @@ class MainActivity : FragmentActivity() {
         if (LocationCache.trackingEnabled.value && !hasLocationPermission()) updateLocationTracking(false)
         checkBiometricAvailability()
         if (recognitionSuppressed || (walkthroughPending && !disguiseEnabled)) return
+        if (speechRecognizer == null && !power.smsOnly) initSpeechRecognizer()
         val sensorStarted = if (gestureWakeMode && motionAllowed) gestureDetector.start() else true
         if (gestureWakeMode && !sensorStarted) {
             gestureWakeMode = false
@@ -1263,8 +1322,10 @@ class MainActivity : FragmentActivity() {
         unregisterReceiver(batteryReceiver)
         criticalGate.reset()
         foreground = false
+        practice.finish()
+        ScreenOffSession.practicing = false
         gestureDetector.stop()
-        cancelSafewordSession()
+        releaseLiveSpeech()
         vaultUnlocked = false
         closeMediaPreview()
         stopEvidencePlayback()

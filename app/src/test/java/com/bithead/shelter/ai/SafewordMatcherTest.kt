@@ -14,7 +14,13 @@ class SafewordMatcherTest {
     }
     @Test fun customPhraseHasNoImplicitEnglishFallback() {
         assertFalse(SafewordMatcher.matches(listOf("help"), "pineapple"))
-        assertTrue(SafewordMatcher.matches(listOf("nothing", "a PINEAPPLE please"), "pineapple"))
+        assertFalse(SafewordMatcher.matches(listOf("nothing", "a PINEAPPLE please"), "pineapple"))
+    }
+    @Test fun punctuationSeparatesCompleteWords() {
+        assertTrue(SafewordMatcher.matches(listOf("Bring my blue, umbrella!"), "blue umbrella"))
+        assertFalse(SafewordMatcher.matches(listOf("blueberry umbrella"), "blue umbrella"))
+        assertFalse(SafewordMatcher.matches(listOf("blue"), "blue umbrella"))
+        assertFalse(SafewordMatcher.matches(listOf("!"), "!"))
     }
     @Test fun unicodeCombiningMarksArePartOfWords() {
         assertTrue(SafewordMatcher.matches(listOf("मला मदत करा!"), "मदत"))

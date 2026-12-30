@@ -49,7 +49,7 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
     onPickContact: () -> Unit, onLocationTrackingChange: (Boolean) -> Unit,
     onRequestSmsPermission: () -> Unit, onImportMedia: () -> Unit, onCaptureMedia: () -> Unit,
     replay: () -> Unit, featureHelp: () -> Unit, tourEnabled: Boolean, speechStatus: String,
-    onUseSuggestedSafeword: (String) -> Unit, onRefreshSpeech: () -> Unit, onDownloadSpeech: () -> Unit) {
+    onUseSuggestedSafeword: (String) -> Unit, onRefreshSpeech: () -> Unit, onDownloadSpeech: () -> Unit, onPractice: () -> Unit) {
     val context = LocalContext.current
     var contactName by remember(unlocked) { mutableStateOf("") }
     var contactNumber by remember(unlocked) { mutableStateOf("") }
@@ -108,6 +108,12 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
         item { Panel(color = ShelterSurfaceRaised) {
             Caption("Current safeword phrase")
             Heading("“$safeword”")
+            val monitoring by ScreenOffSession.active.collectAsStateWithLifecycle()
+            OutlinedButton(onClick = onPractice, enabled = tourEnabled && !power.smsOnly && !monitoring) {
+                Text(uiText("Practice safeword"))
+            }
+            if (monitoring) Caption("Stop screen-off monitoring before practice.")
+            else if (power.smsOnly) Caption("Practice requires more than 10% battery.")
             Action("Edit safeword", Icons.Outlined.Edit, edit, primary = false)
             Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Continuous acoustic trigger"), Modifier.weight(1f)); BrutalSwitch(listening, onListen, enabled = power == com.bithead.shelter.domain.usecases.PowerPolicy.NORMAL, label = "Continuous acoustic trigger") }
             Caption("Continuous listening pauses in power saving modes.")

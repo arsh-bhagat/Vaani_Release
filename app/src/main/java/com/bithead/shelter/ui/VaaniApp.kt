@@ -104,7 +104,7 @@ fun VaaniApp(
     speechStatus: String = "Voice support has not been checked",
     speechAvailable: Boolean = true,
     onUseSuggestedSafeword: (String) -> Unit = {},
-    onRefreshSpeech: () -> Unit = {}, onDownloadSpeech: () -> Unit = {}
+    onRefreshSpeech: () -> Unit = {}, onDownloadSpeech: () -> Unit = {}, onPractice: () -> Unit = {}
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var disguised by rememberSaveable { mutableStateOf(disguiseEnabled) }
@@ -339,7 +339,7 @@ fun VaaniApp(
                     onLockVault, locationTracking, cachedLocation, smsStatuses, interruptedItems, onInterruptedAction)
                 2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation) { message = it }
                 3 -> SupportScreen(disguise)
-                4 -> SettingsScreen(power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech)
+                4 -> SettingsScreen(power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech, onPractice)
             }
         }
     }

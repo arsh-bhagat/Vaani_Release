@@ -9,6 +9,7 @@ import android.media.MediaRecorder
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
 import java.util.concurrent.Executors
@@ -44,7 +45,7 @@ internal class VoskSpeechEngine(private val app: Context, private val pack: Voic
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private var listener: RecognitionListener? = null
+    @Volatile private var listener: RecognitionListener? = null
     @Volatile private var epoch = 0L
     private var input: AudioRecord? = null
 
@@ -52,6 +53,7 @@ internal class VoskSpeechEngine(private val app: Context, private val pack: Voic
 
     fun prepare(done: (Boolean) -> Unit) {
         worker.execute {
+            if (listener == null) return@execute
             val ready = runCatching { load(app, pack) }.isSuccess
             main.post { if (listener != null) done(ready) }
         }
@@ -73,6 +75,7 @@ internal class VoskSpeechEngine(private val app: Context, private val pack: Voic
             try {
                 if (epoch != token) return@execute
                 Recognizer(load(app, pack), RATE.toFloat()).use { decoder ->
+                    if (epoch != token) return@execute
                     val audio = microphone()
                     try {
                         synchronized(this) {
@@ -86,19 +89,27 @@ internal class VoskSpeechEngine(private val app: Context, private val pack: Voic
                         }
                         main.post { if (epoch == token) listener?.onReadyForSpeech(Bundle()) }
                         val frames = ShortArray(1600)
+                        var lastSample = SystemClock.elapsedRealtime()
                         while (epoch == token) {
                             val n = synchronized(this) {
                                 if (input !== audio) return@execute
                                 audio.read(frames, 0, frames.size, AudioRecord.READ_NON_BLOCKING)
                             }
                             check(n >= 0)
-                            if (n == 0) { Thread.sleep(20); continue }
+                            if (n == 0) {
+                                check(SystemClock.elapsedRealtime() - lastSample < 2000)
+                                // The input buffer holds at least 500 ms. Avoid polling every 20 ms.
+                                Thread.sleep(60)
+                                continue
+                            }
+                            lastSample = SystemClock.elapsedRealtime()
                             if (!decoder.acceptWaveForm(frames, n)) continue
                             val text = JSONObject(decoder.result).optString("text")
                             if (text.isBlank()) continue
                             val data = Bundle().apply {
                                 putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text))
                             }
+                            synchronized(this) { if (input === audio) releaseMic() }
                             main.post { if (epoch == token) listener?.onResults(data) }
                             break
                         }
