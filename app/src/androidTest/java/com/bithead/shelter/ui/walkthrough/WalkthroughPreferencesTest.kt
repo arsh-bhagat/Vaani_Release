@@ -6,7 +6,7 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.LocaleList
 import androidx.test.platform.app.InstrumentationRegistry
-import com.bithead.shelter.data.WalkthroughPreferences
+import com.bithead.shelter.data.preferences.WalkthroughPreferences
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.UUID

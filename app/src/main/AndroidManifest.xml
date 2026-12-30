@@ -35,11 +35,11 @@
         android:supportsRtl="true">
 
         <service
-            android:name=".emergency.LocationTrackingService"
+            android:name=".services.LocationTrackingService"
             android:exported="false"
             android:foregroundServiceType="location" />
         <receiver
-            android:name=".emergency.SmsStatusReceiver"
+            android:name=".services.SmsStatusReceiver"
             android:exported="false" />
 
         <activity

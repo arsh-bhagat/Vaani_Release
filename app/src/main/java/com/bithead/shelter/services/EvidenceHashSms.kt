@@ -1,4 +1,4 @@
-package com.bithead.shelter.emergency
+package com.bithead.shelter.services
 
 import java.util.Locale
 

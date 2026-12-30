@@ -1,4 +1,6 @@
-package com.bithead.shelter.ui.screens
+package com.bithead.shelter.feature.community
+
+import com.bithead.shelter.ui.screens.*
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter

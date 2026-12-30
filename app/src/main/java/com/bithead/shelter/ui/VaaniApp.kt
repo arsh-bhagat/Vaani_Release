@@ -44,10 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bithead.shelter.R
-import com.bithead.shelter.data.Evidence
-import com.bithead.shelter.data.TrustedContact
-import com.bithead.shelter.emergency.CachedLocation
-import com.bithead.shelter.emergency.ContactAlertStatus
+import com.bithead.shelter.data.database.Evidence
+import com.bithead.shelter.data.preferences.TrustedContact
+import com.bithead.shelter.services.CachedLocation
+import com.bithead.shelter.services.ContactAlertStatus
 import com.bithead.shelter.ui.components.*
 import com.bithead.shelter.ui.components.EvidencePlaybackState
 import com.bithead.shelter.ui.components.EvidenceMediaPreviewState
@@ -57,6 +57,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 import com.bithead.shelter.ui.screens.*
+import com.bithead.shelter.feature.community.*
+import com.bithead.shelter.feature.emergency.*
+import com.bithead.shelter.feature.settings.*
+import com.bithead.shelter.feature.support.*
+import com.bithead.shelter.feature.vault.*
 
 private val tabs = listOf("Vaani", "Vault", "Community", "Support", "Settings")
 private val tabIcons = listOf(Icons.Outlined.Dashboard, Icons.Outlined.FolderSpecial, Icons.Outlined.NearMe, Icons.AutoMirrored.Outlined.HelpOutline, Icons.Outlined.Tune)
@@ -312,7 +317,7 @@ fun VaaniApp(
                 }
             }
             else when (tab) {
-                0 -> ArmedScreen(isEmergency, isSealing, safeword, evidence.size, listening, listeningActive, gestureWakeMode,
+                0 -> EmergencyScreen(isEmergency, isSealing, safeword, evidence.size, listening, listeningActive, gestureWakeMode,
                     gestureWindowOpening, gestureWindowSecondsRemaining, onListeningChange, onEditSafeword, onTrigger,
                     { tab = it }, disguise, { message = it }, decoyDelay, { if (it == 0) decoyCall = true else decoyDelay = it }, trustedContacts.size,
                     { showCamera = true }, { onLockVault(); blackout = true }, speechAvailable,

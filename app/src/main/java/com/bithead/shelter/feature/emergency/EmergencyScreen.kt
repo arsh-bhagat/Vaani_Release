@@ -1,4 +1,6 @@
-package com.bithead.shelter.ui.screens
+package com.bithead.shelter.feature.emergency
+
+import com.bithead.shelter.ui.screens.*
 
 import com.bithead.shelter.ui.localization.uiText
 
@@ -25,7 +27,7 @@ import com.bithead.shelter.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun ArmedScreen(emergency: Boolean, isSealing: Boolean, safeword: String, count: Int, listening: Boolean, listeningActive: Boolean, gestureWakeMode: Boolean,
+internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: String, count: Int, listening: Boolean, listeningActive: Boolean, gestureWakeMode: Boolean,
     gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onListen: (Boolean) -> Unit, onEdit: () -> Unit, onTrigger: () -> Unit, navigate: (Int) -> Unit,
     disguise: () -> Unit, info: (String) -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,

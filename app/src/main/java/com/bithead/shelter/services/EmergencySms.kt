@@ -1,4 +1,4 @@
-package com.bithead.shelter.emergency
+package com.bithead.shelter.services
 
 import android.Manifest
 import android.app.Activity
@@ -11,7 +11,7 @@ import android.net.Uri
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
-import com.bithead.shelter.data.TrustedContact
+import com.bithead.shelter.data.preferences.TrustedContact
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject

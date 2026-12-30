@@ -1,4 +1,6 @@
-package com.bithead.shelter.ui.screens
+package com.bithead.shelter.feature.vault
+
+import com.bithead.shelter.ui.screens.*
 
 import com.bithead.shelter.ui.localization.uiText
 import com.bithead.shelter.ui.localization.tr
@@ -27,9 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.bithead.shelter.ai.IncidentSummary
-import com.bithead.shelter.data.Evidence
-import com.bithead.shelter.emergency.CachedLocation
-import com.bithead.shelter.emergency.ContactAlertStatus
+import com.bithead.shelter.data.database.Evidence
+import com.bithead.shelter.services.CachedLocation
+import com.bithead.shelter.services.ContactAlertStatus
 import com.bithead.shelter.ui.components.*
 import com.bithead.shelter.ui.components.EvidencePlaybackState
 import com.bithead.shelter.ui.components.EvidenceMediaPreviewState

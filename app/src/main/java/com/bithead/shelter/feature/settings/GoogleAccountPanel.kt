@@ -1,4 +1,6 @@
-package com.bithead.shelter.ui.screens
+package com.bithead.shelter.feature.settings
+
+import com.bithead.shelter.ui.screens.*
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*

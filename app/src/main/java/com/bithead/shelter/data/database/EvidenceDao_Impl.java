@@ -1,4 +1,4 @@
-package com.bithead.shelter.data;
+package com.bithead.shelter.data.database;
 
 import android.database.Cursor;
 import android.os.CancellationSignal;

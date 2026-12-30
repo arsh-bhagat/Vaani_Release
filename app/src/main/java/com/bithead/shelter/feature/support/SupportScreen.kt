@@ -1,4 +1,6 @@
-package com.bithead.shelter.ui.screens
+package com.bithead.shelter.feature.support
+
+import com.bithead.shelter.ui.screens.*
 
 import com.bithead.shelter.ui.localization.uiText
 

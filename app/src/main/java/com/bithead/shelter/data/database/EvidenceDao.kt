@@ -1,10 +1,10 @@
-package com.bithead.shelter.data
+package com.bithead.shelter.data.database
 
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
-import com.bithead.shelter.security.Crypto
+import com.bithead.shelter.core.security.Crypto
 import kotlinx.coroutines.flow.Flow
 
 @Dao

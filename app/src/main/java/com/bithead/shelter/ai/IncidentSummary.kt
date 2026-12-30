@@ -1,6 +1,6 @@
 package com.bithead.shelter.ai
 
-import com.bithead.shelter.data.Evidence
+import com.bithead.shelter.data.database.Evidence
 import java.text.SimpleDateFormat
 import java.util.Locale
 

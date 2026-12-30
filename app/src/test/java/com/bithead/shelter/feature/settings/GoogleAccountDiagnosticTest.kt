@@ -1,4 +1,4 @@
-package com.bithead.shelter.ui.screens
+package com.bithead.shelter.feature.settings
 
 import androidx.credentials.exceptions.GetCredentialCustomException
 import org.junit.Assert.*

@@ -1,4 +1,6 @@
-package com.bithead.shelter.ui.screens
+package com.bithead.shelter.feature.settings
+
+import com.bithead.shelter.ui.screens.*
 
 import com.bithead.shelter.ui.localization.uiText
 import com.bithead.shelter.ui.localization.tr
@@ -25,9 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.bithead.shelter.data.TrustedContact
-import com.bithead.shelter.emergency.CachedLocation
-import com.bithead.shelter.emergency.ContactAlertStatus
+import com.bithead.shelter.data.preferences.TrustedContact
+import com.bithead.shelter.services.CachedLocation
+import com.bithead.shelter.services.ContactAlertStatus
 import com.bithead.shelter.ui.components.*
 import com.bithead.shelter.ui.theme.*
 import java.util.Date

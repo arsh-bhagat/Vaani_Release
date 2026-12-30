@@ -8,7 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bithead.shelter.ui.localization.ProvideUiLanguage
 import com.bithead.shelter.ui.localization.UiLanguage
-import com.bithead.shelter.ui.screens.CommunityScreen
+import com.bithead.shelter.feature.community.CommunityScreen
 import com.bithead.shelter.ui.theme.ShelterTheme
 import com.bithead.shelter.ui.walkthrough.*
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.bithead.shelter.security
+package com.bithead.shelter.core.security
 
 import android.content.ComponentName
 import android.content.Context

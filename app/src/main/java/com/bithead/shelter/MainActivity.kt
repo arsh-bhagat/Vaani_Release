@@ -40,16 +40,16 @@ import com.bithead.shelter.ai.SafewordMatcher
 import kotlinx.coroutines.flow.combine
 import com.bithead.shelter.ai.ThreatAnalyzer
 import com.bithead.shelter.ai.IncidentSummary
-import com.bithead.shelter.data.AppDatabase
-import com.bithead.shelter.data.WalkthroughPreferences
-import com.bithead.shelter.data.Evidence
-import com.bithead.shelter.data.TrustedContact
-import com.bithead.shelter.data.TrustedContacts
-import com.bithead.shelter.emergency.EmergencySms
-import com.bithead.shelter.emergency.LocationCache
-import com.bithead.shelter.emergency.LocationTrackingService
-import com.bithead.shelter.security.Crypto
-import com.bithead.shelter.security.AppDisguiseManager
+import com.bithead.shelter.data.database.AppDatabase
+import com.bithead.shelter.data.preferences.WalkthroughPreferences
+import com.bithead.shelter.data.database.Evidence
+import com.bithead.shelter.data.preferences.TrustedContact
+import com.bithead.shelter.data.preferences.TrustedContacts
+import com.bithead.shelter.services.EmergencySms
+import com.bithead.shelter.services.LocationCache
+import com.bithead.shelter.services.LocationTrackingService
+import com.bithead.shelter.core.security.Crypto
+import com.bithead.shelter.core.security.AppDisguiseManager
 import com.bithead.shelter.sensors.MotionThreatDetector
 import com.bithead.shelter.ui.VaaniApp
 import com.bithead.shelter.ui.components.EvidencePlaybackState
@@ -498,7 +498,7 @@ class MainActivity : FragmentActivity() {
                 communityAccuracy = fix.accuracyMeters
                 communityLocationTime = fix.timestampMillis
                 LocationCache.save(this@MainActivity,
-                    com.bithead.shelter.emergency.CachedLocation(fix.latitude, fix.longitude, fix.timestampMillis, fix.accuracyMeters))
+                    com.bithead.shelter.services.CachedLocation(fix.latitude, fix.longitude, fix.timestampMillis, fix.accuracyMeters))
             }
         }
     }

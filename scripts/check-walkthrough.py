@@ -8,7 +8,7 @@ source = root / "app/src/main/java/com/bithead/shelter/ui"
 catalog = (source / "walkthrough/FeatureHelp.kt").read_text(encoding="utf-8")
 steps = re.findall(r'WalkthroughStep\(FeatureHelp\.(\w+), (\d), "([^"]+)"\)', catalog)
 assert len(steps) == 11
-files = {path: path.read_text(encoding="utf-8") for path in source.rglob("*.kt")}
+files = {path: path.read_text(encoding="utf-8") for path in source.parent.rglob("*.kt")}
 anchors = Counter(re.findall(r"\.featureTarget\(FeatureHelp\.(\w+)\)", "\n".join(files.values())))
 for feature, tab, item in steps:
     assert anchors[feature] == 1, f"Missing or duplicate target: {feature}"

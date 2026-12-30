@@ -1,4 +1,4 @@
-package com.bithead.shelter.data;
+package com.bithead.shelter.data.database;
 
 import androidx.annotation.NonNull;
 import androidx.room.DatabaseConfiguration;
@@ -107,7 +107,7 @@ public final class AppDatabase_Impl extends AppDatabase {
         final TableInfo _infoEvidence = new TableInfo("evidence", _columnsEvidence, _foreignKeysEvidence, _indicesEvidence);
         final TableInfo _existingEvidence = TableInfo.read(db, "evidence");
         if (!_infoEvidence.equals(_existingEvidence)) {
-          return new RoomOpenHelper.ValidationResult(false, "evidence(com.bithead.shelter.data.Evidence).\n"
+          return new RoomOpenHelper.ValidationResult(false, "evidence(com.bithead.shelter.data.database.Evidence).\n"
                   + " Expected:\n" + _infoEvidence + "\n"
                   + " Found:\n" + _existingEvidence);
         }

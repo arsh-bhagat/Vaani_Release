@@ -1,4 +1,4 @@
-package com.bithead.shelter.data
+package com.bithead.shelter.data.preferences
 
 import android.content.Context
 
