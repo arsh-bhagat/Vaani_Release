@@ -13,7 +13,6 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.media.MediaPlayer
-import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -41,14 +40,19 @@ import com.bithead.shelter.ai.ListeningPolicy
 import com.bithead.shelter.ai.LanguageCatalog
 import com.bithead.shelter.ai.SafewordMatcher
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.MutableStateFlow
-import com.bithead.shelter.services.RecorderSession
+import com.bithead.shelter.services.EmergencyRecordingService
+import com.bithead.shelter.services.Recording
+import com.bithead.shelter.services.readPowerPolicy
+import com.bithead.shelter.domain.usecases.PowerPolicy
+import com.bithead.shelter.domain.usecases.CriticalGestureGate
+import com.bithead.shelter.data.repositories.EvidenceSealer
+import com.bithead.shelter.data.repositories.sealMutex
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import com.bithead.shelter.data.repositories.InterruptedEvidence
 import com.bithead.shelter.data.repositories.InterruptedItem
 import com.bithead.shelter.data.repositories.hasReadableMedia
-import com.bithead.shelter.ai.ThreatAnalyzer
 import com.bithead.shelter.ai.IncidentSummary
 import com.bithead.shelter.data.database.AppDatabase
 import com.bithead.shelter.data.preferences.WalkthroughPreferences
@@ -66,7 +70,6 @@ import com.bithead.shelter.ui.components.EvidencePlaybackState
 import com.bithead.shelter.ui.components.EvidenceMediaPreviewState
 import com.bithead.shelter.ui.components.SafewordDialog
 import com.bithead.shelter.ui.theme.ShelterTheme
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -74,15 +77,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.Locale
 import javax.crypto.SecretKey
 import kotlin.coroutines.resume
@@ -91,7 +90,6 @@ class MainActivity : FragmentActivity() {
 
     private enum class CaptureState { IDLE, RECORDING, SEALING }
 
-    private data class SealResult(val entryId: Long, val rawDeleted: Boolean)
 
     private data class RecoveryResult(val recovered: Int, val failure: String? = null)
 
@@ -105,21 +103,14 @@ class MainActivity : FragmentActivity() {
     companion object {
         // Shared across Activity recreation so a new startup recovery cannot
         // race an in-flight seal owned by the previous Activity instance.
-        private val sealMutex = Mutex()
-        private val interrupted = MutableStateFlow<List<InterruptedItem>>(emptyList())
+        private val interrupted = Recording.interrupted
         private val fileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         @Volatile
         private var startupRecoveryComplete = false
 
-        @Volatile
-        private var sealingInProgress = false
-
-        @Volatile
-        private var activeSealCompletion: CompletableDeferred<Unit>? = null
-
         private val walkthroughSessionId = java.util.UUID.randomUUID().toString()
-        private const val GESTURE_WINDOW_SECONDS = 15
+        private val criticalGate = CriticalGestureGate()
         private const val GESTURE_READY_TIMEOUT_MS = 3_000L
     }
 
@@ -130,15 +121,12 @@ class MainActivity : FragmentActivity() {
     }
 
     private lateinit var db: AppDatabase
-    private val recorder = RecorderSession<MediaRecorder>({ it.stop() }, { it.release() })
-    private var rawFile: File? = null
     private val emergencyModel by viewModels<EmergencyViewModel>()
-    private var activeIncidentId by mutableStateOf<String?>(null)
+    private val activeIncidentId get() = Recording.state.value.id?.toString()
     private var mediaSealsPending by mutableIntStateOf(0)
     private var trustedContacts by mutableStateOf<List<TrustedContact>>(emptyList())
     private var pendingTrackingEnable = false
     private lateinit var key: SecretKey
-    private val analyzer by lazy { ThreatAnalyzer(this) }
     private var mediaPlayer: MediaPlayer? = null
     private var playbackTempFile: File? = null
     private var playbackLoadJob: Job? = null
@@ -152,25 +140,56 @@ class MainActivity : FragmentActivity() {
     private var speechReady by mutableStateOf(false)
     private var speechStatus by mutableStateOf("Checking voice recognition")
     private lateinit var gestureDetector: MotionThreatDetector
-    private var autoStopJob: Job? = null
     private val snackbarHostState = SnackbarHostState()
 
     // ---- UI state, observed by Compose -----------------------------------
-    private var captureState by mutableStateOf(CaptureState.IDLE)
+    private var startupBusy by mutableStateOf(false)
+    private val captureState get() = when {
+        startupBusy || Recording.state.value.sealing -> CaptureState.SEALING
+        Recording.state.value.id != null -> CaptureState.RECORDING
+        else -> CaptureState.IDLE
+    }
     private var safewordState by mutableStateOf("HELP")
-    private var threatLabel by mutableStateOf("Ready")
-    private var threatScore by mutableIntStateOf(0)
-    private var lastLat by mutableStateOf<Double?>(null)
-    private var lastLng by mutableStateOf<Double?>(null)
     private var communityLat by mutableStateOf<Double?>(null)
     private var communityLng by mutableStateOf<Double?>(null)
     private var communityAccuracy by mutableStateOf<Float?>(null)
     private var communityLocationTime by mutableLongStateOf(0L)
     private var showSafewordDialog by mutableStateOf(false)
-    private var liveThreatJob: Job? = null
     private var vaultUnlocked by mutableStateOf(false)
     private var biometricAvailable by mutableStateOf(true)
-    private var listeningEnabled by mutableStateOf(true)
+    private var power by mutableStateOf(PowerPolicy.NORMAL)
+    private var criticalGestures by mutableStateOf(false)
+    private var pauseAtFive by mutableStateOf(true)
+    private var windowSeconds = 15
+    private var continuousPreference by mutableStateOf(false)
+    private val listeningEnabled get() = continuousPreference && power == PowerPolicy.NORMAL
+    private val motionAllowed get() = Recording.state.value.id == null && power.motionAllowed(criticalGestures, pauseAtFive)
+    private val batteryReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refreshPower()
+    }
+
+    private fun refreshPower() {
+        val next = readPowerPolicy()
+        if (power == next) return
+        power = next
+        criticalGate.reset()
+        cancelSafewordSession()
+        if (!foreground || recognitionSuppressed) return
+        if (!motionAllowed) gestureDetector.stop() else if (gestureWakeMode && motionAllowed) gestureDetector.start()
+        restartSafewordListening()
+    }
+
+    private fun setBatteryOptions(direct: Boolean, pause: Boolean) {
+        if (!vaultUnlocked) return
+        criticalGestures = direct
+        pauseAtFive = pause
+        getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit()
+            .putBoolean("critical_gestures", direct).putBoolean("pause_at_five", pause).apply()
+        criticalGate.reset()
+        if (gestureWakeMode && foreground && !recognitionSuppressed) {
+            if (motionAllowed) gestureDetector.start() else gestureDetector.stop()
+        }
+    }
     private var gestureWakeMode by mutableStateOf(false)
     private var safewordListeningActive by mutableStateOf(false)
     private var gestureWindowOpening by mutableStateOf(false)
@@ -233,10 +252,14 @@ class MainActivity : FragmentActivity() {
                 ?.forEach(File::delete)
         }
         val needsStartupRecovery = !startupRecoveryComplete
-        val needsPipelineBarrier = needsStartupRecovery || sealingInProgress
-        if (needsPipelineBarrier) captureState = CaptureState.SEALING
+        val needsPipelineBarrier = needsStartupRecovery
+        startupBusy = needsPipelineBarrier
         safewordState = loadSafeword()
-        listeningEnabled = getSharedPreferences("shelter_prefs", MODE_PRIVATE).getBoolean("listening", true)
+        val preferences = getSharedPreferences("shelter_prefs", MODE_PRIVATE)
+        continuousPreference = preferences.getBoolean("listening", false)
+        criticalGestures = preferences.getBoolean("critical_gestures", false)
+        pauseAtFive = preferences.getBoolean("pause_at_five", true)
+        power = readPowerPolicy()
         gestureWakeMode = getSharedPreferences("shelter_prefs", MODE_PRIVATE).getBoolean("gesture_wake_mode", false)
         disguiseEnabled = AppDisguiseManager.isEnabled(this)
         AppDisguiseManager.applyLauncherState(this, disguiseEnabled)
@@ -256,14 +279,30 @@ class MainActivity : FragmentActivity() {
                 }
         }
 
+        lifecycleScope.launch {
+            Recording.state.collectLatest { status ->
+                if (status.id != null) gestureDetector.stop()
+                else if (foreground && !recognitionSuppressed && gestureWakeMode && motionAllowed) gestureDetector.start()
+                if (status.id == null && status.result != null) {
+                    restartSafewordListening()
+                    snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(status.result))
+                    Recording.state.compareAndSet(status, com.bithead.shelter.services.RecordingState())
+                }
+            }
+        }
         setContent {
             com.bithead.shelter.ui.localization.ProvideUiLanguage { ShelterTheme {
                 val evidenceList by db.evidenceDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
                 val smsStatuses by EmergencySms.statuses.collectAsStateWithLifecycle()
                 val cachedLocation by LocationCache.latest.collectAsStateWithLifecycle()
                 val locationTracking by LocationCache.trackingEnabled.collectAsStateWithLifecycle()
+                val recording by Recording.state.collectAsStateWithLifecycle()
                 val pending by interrupted.collectAsStateWithLifecycle()
+                val stopIncident = recording.id?.takeUnless { recording.sealing }
                 VaaniApp(
+                    power = power, criticalGestures = criticalGestures, pauseAtFive = pauseAtFive,
+                    onBatteryOptions = ::setBatteryOptions,
+                    recordingSeconds = recording.seconds, recordingStarted = recording.started,
                     interruptedItems = pending,
                     onInterruptedAction = ::resolveInterrupted,
                     onInterruptedCapture = ::queueInterrupted,
@@ -284,13 +323,13 @@ class MainActivity : FragmentActivity() {
                         if (wasPending) requestPermissionsIfNeeded()
                     },
                     alertMessage = emergencyModel.message(smsStatuses),
-                    isEmergency = captureState == CaptureState.RECORDING,
-                    isSealing = captureState == CaptureState.SEALING,
+                    isEmergency = recording.id != null && !recording.sealing,
+                    isSealing = startupBusy || recording.sealing,
                     safeword = safewordState,
-                    threatLabel = threatLabel,
-                    threatScore = threatScore,
-                    lat = lastLat,
-                    lng = lastLng,
+                    threatLabel = recording.label,
+                    threatScore = recording.score,
+                    lat = null,
+                    lng = null,
                     mapLat = communityLat,
                     mapLng = communityLng,
                     mapAccuracyMeters = communityAccuracy,
@@ -300,11 +339,8 @@ class MainActivity : FragmentActivity() {
                     biometricAvailable = biometricAvailable,
                     snackbarHostState = snackbarHostState,
                     onTrigger = {
-                        when (captureState) {
-                            CaptureState.IDLE -> activateEmergency()
-                            CaptureState.RECORDING -> stopEmergency()
-                            CaptureState.SEALING -> activateEmergency()
-                        }
+                        if (stopIncident == null) activateEmergency()
+                        else if (stopIncident == Recording.state.value.id) EmergencyRecordingService.stop(this)
                     },
                     onEditSafeword = { showSafewordDialog = true },
                     playbackState = playbackState,
@@ -357,9 +393,8 @@ class MainActivity : FragmentActivity() {
             lifecycleScope.launch {
                 try {
                     if (needsStartupRecovery) recoverOrphanedEvidence()
-                    awaitActiveSeal()
                 } finally {
-                    captureState = CaptureState.IDLE
+                    startupBusy = false
                     restartSafewordListening()
                 }
             }
@@ -397,6 +432,10 @@ class MainActivity : FragmentActivity() {
             // system can offer the user its Precise / Approximate choice.
             needed += Manifest.permission.ACCESS_FINE_LOCATION
             needed += Manifest.permission.ACCESS_COARSE_LOCATION
+        }
+        if (Build.VERSION.SDK_INT >= 33 && ActivityCompat.checkSelfPermission(this,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            needed += Manifest.permission.POST_NOTIFICATIONS
         }
         if (needed.isNotEmpty()) {
             permissionsPending = true
@@ -653,7 +692,7 @@ class MainActivity : FragmentActivity() {
                     if (gestureWakeMode && gestureWindowPending) {
                         gestureWindowOpening = false
                         if (gestureWindowDeadlineMs == 0L) {
-                            gestureWindowDeadlineMs = SystemClock.elapsedRealtime() + GESTURE_WINDOW_SECONDS * 1_000L
+                            gestureWindowDeadlineMs = SystemClock.elapsedRealtime() + windowSeconds * 1_000L
                             getSystemService(Vibrator::class.java)?.takeIf { it.hasVibrator() }?.vibrate(
                                 VibrationEffect.createOneShot(30L, VibrationEffect.DEFAULT_AMPLITUDE)
                             )
@@ -798,7 +837,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun startSafewordListening(): Boolean {
-        if (recognitionSuppressed || captureState != CaptureState.IDLE || !foreground ||
+        if (power.smsOnly || recognitionSuppressed || captureState != CaptureState.IDLE || !foreground ||
             !ListeningPolicy.mayListen(listeningEnabled, gestureWakeMode, gestureWindowPending) || !speechReady || speechRecognizer == null ||
             speechRequestInFlight || safewordListeningActive ||
             ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
@@ -817,6 +856,18 @@ class MainActivity : FragmentActivity() {
     private fun startSafewordWindow() {
         if (recognitionSuppressed || !gestureWakeMode || gestureWindowPending || safewordActivationPending || captureState != CaptureState.IDLE ||
             !foreground) return
+        refreshPower()
+        if (power.smsOnly) {
+            when (criticalGate.candidate(SystemClock.elapsedRealtime(), motionAllowed)) {
+                CriticalGestureGate.Result.WAIT -> lifecycleScope.launch {
+                    snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr("Repeat motion in 5–15 seconds to send SOS"))
+                }
+                CriticalGestureGate.Result.SEND -> activateEmergency(forceSmsOnly = true)
+                CriticalGestureGate.Result.IGNORE -> Unit
+            }
+            return
+        }
+        windowSeconds = power.listeningSeconds
         // Recreate the recognizer so callbacks from continuous listening cannot enter this window.
         initSpeechRecognizer(forMotionWindow = true)
         if (speechRecognizer == null) {
@@ -838,7 +889,7 @@ class MainActivity : FragmentActivity() {
 
     private fun startGestureWindowCountdown() {
         safewordWindowJob?.cancel()
-        gestureWindowSecondsRemaining = GESTURE_WINDOW_SECONDS
+        gestureWindowSecondsRemaining = windowSeconds
         safewordWindowJob = lifecycleScope.launch {
             while (gestureWindowPending) {
                 val remainingMs = gestureWindowDeadlineMs - SystemClock.elapsedRealtime()
@@ -909,6 +960,7 @@ class MainActivity : FragmentActivity() {
         restartListeningJob?.cancel()
         if (recognitionSuppressed || !foreground || captureState != CaptureState.IDLE ||
             gestureWindowPending || safewordActivationPending) return
+        if (power.smsOnly) return
         if (speechRecognizer == null && (listeningEnabled || gestureWakeMode)) {
             initSpeechRecognizer()
             return
@@ -919,6 +971,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun updateListeningEnabled(enabled: Boolean) {
+        if (enabled && power != PowerPolicy.NORMAL) return
         if (enabled && speechRecognizer == null) initSpeechRecognizer()
         if (enabled && (speechRecognizer == null ||
                 ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)) {
@@ -926,7 +979,7 @@ class MainActivity : FragmentActivity() {
             requestPermissionsIfNeeded()
             return
         }
-        listeningEnabled = enabled
+        continuousPreference = enabled
         getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit()
             .putBoolean("listening", enabled)
             .apply()
@@ -941,22 +994,23 @@ class MainActivity : FragmentActivity() {
             lifecycleScope.launch { snackbarHostState.showSnackbar(gestureDetector.unavailableReason) }
             return
         }
-        if (enabled && speechRecognizer == null) initSpeechRecognizer()
-        if (enabled && speechRecognizer == null) {
+        if (enabled && !power.smsOnly && speechRecognizer == null) initSpeechRecognizer()
+        if (enabled && !power.smsOnly && speechRecognizer == null) {
             lifecycleScope.launch { snackbarHostState.showSnackbar("No speech recognition service is available on this device") }
             return
         }
-        if (enabled && ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (enabled && !power.smsOnly && ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingGestureEnable = true
             requestPermissionsIfNeeded()
             return
         }
-        if (enabled && foreground && !gestureDetector.start()) {
+        if (enabled && motionAllowed && foreground && !gestureDetector.start()) {
             lifecycleScope.launch { snackbarHostState.showSnackbar(gestureDetector.unavailableReason) }
             return
         }
         pendingGestureEnable = false
         gestureWakeMode = enabled
+        criticalGate.reset()
         if (!enabled) gestureDetector.stop()
         getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit()
             .putBoolean("gesture_wake_mode", enabled)
@@ -968,10 +1022,14 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         foreground = true
+        power = readPowerPolicy()
+        ContextCompat.registerReceiver(this, batteryReceiver, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
+            addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
         if (LocationCache.trackingEnabled.value && !hasLocationPermission()) updateLocationTracking(false)
         checkBiometricAvailability()
         if (recognitionSuppressed || (walkthroughPending && !disguiseEnabled)) return
-        val sensorStarted = if (gestureWakeMode) gestureDetector.start() else true
+        val sensorStarted = if (gestureWakeMode && motionAllowed) gestureDetector.start() else true
         if (gestureWakeMode && !sensorStarted) {
             gestureWakeMode = false
             getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit()
@@ -987,7 +1045,7 @@ class MainActivity : FragmentActivity() {
         permissionsPending = false
         if (requestCode == 10) {
             if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                listeningEnabled = false
+                continuousPreference = false
                 if (pendingGestureEnable) {
                     gestureWakeMode = false
                     pendingGestureEnable = false
@@ -1016,241 +1074,33 @@ class MainActivity : FragmentActivity() {
 
     // ---- Emergency capture -----------------------------------------------------
 
-    private fun activateEmergency() {
+    private fun activateEmergency(forceSmsOnly: Boolean = false) {
         if (!foreground || recognitionSuppressed || captureState == CaptureState.RECORDING) return
-        val available = captureState == CaptureState.IDLE && !sealingInProgress && mediaSealsPending == 0
+        refreshPower()
+        val smsOnly = forceSmsOnly || power.smsOnly
+        val available = captureState == CaptureState.IDLE && mediaSealsPending == 0
+        criticalGate.reset()
         val microphone = ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
+        var incidentFix: com.bithead.shelter.services.CachedLocation? = null
         val alert = SendEmergencyAlert(dispatch = { id, location ->
+            incidentFix = location
             EmergencySms.send(applicationContext, trustedContacts.toList(), location, id.toString())
         })
         emergencyModel.activate(
-            canRecord = available && microphone,
+            canRecord = available && microphone && !smsOnly,
             send = { id -> alert(id, LocationCache.trackingEnabled.value, hasLocationPermission(), LocationCache.latest.value) },
-            record = ::startEmergencyRecording
+            record = { id ->
+                stopEvidencePlayback()
+                cancelSafewordSession()
+                EmergencyRecordingService.start(this, id, power, incidentFix)
+            }
         )
-        if (!available || !microphone) lifecycleScope.launch {
-            val reason = if (!available) "Recorder busy" else "Microphone permission denied"
+        if (smsOnly || !available || !microphone) lifecycleScope.launch {
+            val reason = if (smsOnly) "Low battery • SMS only" else if (!available) "Recorder busy" else "Microphone permission denied"
             snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(reason))
         }
     }
-
-    private fun startEmergencyRecording(captureId: Long) {
-        stopEvidencePlayback()
-        finishGestureWindow(cancelRecognizer = true, resumeContinuous = false)
-        restartListeningJob?.cancel()
-        safewordWindowJob?.cancel()
-        safewordListeningActive = false
-        captureState = CaptureState.RECORDING
-        threatLabel = "Monitoring peaks…"
-        threatScore = 0
-        speechRecognizer?.cancel()
-
-        // Live-tick the threat meter in the UI while recording, instead of
-        // only showing a number after the fact.
-        liveThreatJob?.cancel()
-        liveThreatJob = lifecycleScope.launch {
-            analyzer.liveResult.collect { live ->
-                if (captureState == CaptureState.RECORDING) {
-                    threatLabel = live.label
-                    threatScore = live.score
-                }
-            }
-        }
-
-        try {
-            val pendingDir = File(filesDir, "pending")
-            if (!pendingDir.exists() && !pendingDir.mkdirs()) {
-                throw IOException("Could not create private pending-evidence storage")
-            }
-            activeIncidentId = captureId.toString()
-            val file = File(pendingDir, "evidence_$captureId.raw.m4a")
-            check(!File(pendingDir, file.name + ".hold").exists() && file.createNewFile())
-            rawFile = file
-            val session = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder())
-            recorder.start(session) {
-                setOnErrorListener { source, _, _ ->
-                    if (recorder.owns(source)) stopEmergency(interruptedCapture = true)
-                }
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setOutputFile(file.absolutePath)
-                prepare()
-                start()
-            }
-            // The evidence recorder gets the microphone first. Starting the
-            // analyzer before MediaRecorder can starve or reject capture on
-            // devices that do not support concurrent microphone clients.
-            runCatching { analyzer.startListening() }
-                .onFailure { threatLabel = "Audio analysis unavailable" }
-
-            autoStopJob?.cancel()
-            autoStopJob = lifecycleScope.launch {
-                delay(5 * 60 * 1000L)
-                if (captureState == CaptureState.RECORDING) stopEmergency()
-            }
-        } catch (e: Exception) {
-            recorder.finish(abort = true)
-            runCatching { analyzer.stopAndAnalyze() }
-            liveThreatJob?.cancel()
-            val preservedRaw = rawFile?.takeIf { it.exists() }
-            preservedRaw?.let(::queueInterrupted)
-            rawFile = null
-            activeIncidentId = null
-            threatLabel = "Recording failed: ${e.message}"
-            captureState = CaptureState.IDLE
-            lifecycleScope.launch {
-                val preserved = if (preservedRaw != null) " Any captured bytes were retained for recovery." else ""
-                snackbarHostState.showSnackbar("Recording could not start: ${e.message ?: "microphone unavailable"}.$preserved")
-            }
-            restartSafewordListening()
-        }
-    }
-
-    private fun stopEmergency(interruptedCapture: Boolean = false) {
-        if (captureState != CaptureState.RECORDING) return
-        val sealCompletion = CompletableDeferred<Unit>()
-        activeSealCompletion = sealCompletion
-        sealingInProgress = true
-        captureState = CaptureState.SEALING
-        liveThreatJob?.cancel()
-        liveThreatJob = null
-        autoStopJob?.cancel()
-        autoStopJob = null
-
-        val result = runCatching { analyzer.stopAndAnalyze() }
-            .getOrDefault(ThreatAnalyzer.Result("Audio analysis unavailable", 0))
-        val recorderStopped = recorder.finish()
-        val raw = rawFile
-        rawFile = null
-        val incidentId = activeIncidentId
-        activeIncidentId = null
-
-        if (interruptedCapture || !recorderStopped || raw == null || !raw.exists() || raw.length() == 0L) {
-            raw?.let(::queueInterrupted)
-            threatLabel = "Recording could not be finalized"
-            finishActiveSeal(sealCompletion)
-            captureState = CaptureState.IDLE
-            lifecycleScope.launch {
-                snackbarHostState.showSnackbar(
-                    com.bithead.shelter.ui.localization.tr("Recording interrupted. Check the unlocked vault.")
-                )
-            }
-            restartSafewordListening()
-            return
-        }
-
-        lifecycleScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-            var sealFailure: Exception? = null
-            val sealed = try {
-                sealEvidence(raw, result.label, result.score, incidentId = incidentId)
-            } catch (e: Exception) {
-                sealFailure = e
-                null
-            } finally {
-                finishActiveSeal(sealCompletion)
-                captureState = CaptureState.IDLE
-                restartSafewordListening()
-            }
-
-            if (sealed == null) {
-                if (raw.exists()) queueInterrupted(raw)
-                val failure = sealFailure
-                threatLabel = "Sealing failed: ${failure?.message}"
-                snackbarHostState.showSnackbar(
-                    "Evidence could not be sealed: ${failure?.message ?: "storage error"}. Raw audio was retained for recovery."
-                )
-                return@launch
-            }
-
-            if (!sealed.rawDeleted) queueInterrupted(raw)
-            threatLabel = result.label
-            threatScore = result.score
-            snackbarHostState.showSnackbar(
-                if (sealed.rawDeleted) {
-                    "Evidence sealed and added to the vault ✓"
-                } else {
-                    "Evidence sealed. The encrypted record is safe, but plaintext cleanup needs attention."
-                }
-            )
-
-            if (!foreground) return@launch
-            // Location is optional metadata. It must never block the
-            // evidence row from appearing in the Vault or invalidate it.
-            runCatching {
-                getLocation()?.let { fix ->
-                    lastLat = fix.latitude
-                    lastLng = fix.longitude
-                    withContext(Dispatchers.IO) {
-                        db.evidenceDao().updateLocation(sealed.entryId, fix.latitude, fix.longitude)
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun sealEvidence(
-        raw: File, label: String, score: Int,
-        mediaType: String = "AUDIO", mimeType: String = "audio/mp4", incidentId: String? = null
-    ): SealResult =
-        withContext(NonCancellable + Dispatchers.IO) {
-            sealMutex.withLock {
-                val createdAt = Regex("^evidence_(\\d+)").find(raw.name)?.groupValues?.get(1)?.toLongOrNull()
-                    ?: raw.lastModified().takeIf { it > 0L }
-                    ?: System.currentTimeMillis()
-                require(raw.name.contains(".raw.") && raw.name.startsWith("evidence_")) { "Invalid evidence filename" }
-                val encrypted = File(filesDir, if (mediaType == "AUDIO") "evidence_$createdAt.enc" else
-                    "${raw.name.substringBefore(".raw.")}.${raw.extension}.enc")
-                val temporary = File(filesDir, "${encrypted.name}.tmp")
-                var finalized = false
-                var committed = false
-
-                try {
-                    if (encrypted.exists()) throw IOException("Evidence destination already exists")
-                    if (temporary.exists() && !temporary.delete()) {
-                        throw IOException("Could not clear an old temporary evidence file")
-                    }
-
-                    Crypto.encrypt(raw, temporary, key)
-                    moveAtomically(temporary, encrypted)
-                    finalized = true
-
-                    val fileHash = Crypto.sha256(encrypted)
-                    val entryId = db.evidenceDao().insertChained(
-                        Evidence(
-                            createdAt = createdAt,
-                            encryptedFile = encrypted.name,
-                            latitude = null,
-                            longitude = null,
-                            threatLabel = label,
-                            threatScore = score,
-                            sha256 = "",
-                            previousHash = null,
-                            incidentId = incidentId,
-                            mediaType = mediaType,
-                            mimeType = mimeType
-                        ),
-                        fileHash
-                    )
-                    committed = true
-                    SealResult(entryId, raw.delete())
-                } catch (failure: Exception) {
-                    temporary.delete()
-                    if (finalized && !committed) {
-                        val lookup = runCatching { db.evidenceDao().entryIdForFile(encrypted.name) }
-                        if (lookup.isSuccess && lookup.getOrNull() != null) {
-                            return@withLock SealResult(lookup.getOrThrow()!!, raw.delete())
-                        }
-                        // Delete only when Room positively confirms that the
-                        // transaction did not commit. Otherwise leave the final
-                        // file for startup recovery to reconcile safely.
-                        if (lookup.isSuccess) encrypted.delete()
-                    }
-                    throw failure
-                }
-            }
-        }
 
     private fun sealMedia(raw: File) {
         val match = Regex("^evidence_(\\d+)_(image|video)_(\\d+)\\.raw\\.(jpg|png|webp|heic|mp4)$")
@@ -1273,7 +1123,7 @@ class MainActivity : FragmentActivity() {
         mediaSealsPending++
         lifecycleScope.launch {
             try {
-                val sealed = sealEvidence(raw, if (kind == "video") "Video evidence" else "Image evidence", 0,
+                val sealed = EvidenceSealer(applicationContext).sealEvidence(raw, if (kind == "video") "Video evidence" else "Image evidence", 0,
                     kind.uppercase(Locale.US), mime, session)
                 if (!sealed.rawDeleted) queueInterrupted(raw)
                 LocationCache.latest.value?.let { fix ->
@@ -1290,24 +1140,6 @@ class MainActivity : FragmentActivity() {
                 mediaSealsPending--
             }
         }
-    }
-
-    private fun moveAtomically(source: File, destination: File) {
-        try {
-            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(source.toPath(), destination.toPath())
-        }
-    }
-
-    private fun finishActiveSeal(completion: CompletableDeferred<Unit>) {
-        sealingInProgress = false
-        completion.complete(Unit)
-        if (activeSealCompletion === completion) activeSealCompletion = null
-    }
-
-    private suspend fun awaitActiveSeal() {
-        activeSealCompletion?.await()
     }
 
     /**
@@ -1373,10 +1205,11 @@ class MainActivity : FragmentActivity() {
     private fun setWalkthroughActive(active: Boolean) {
         walkthroughActive = active
         if (recognitionSuppressed) {
+            criticalGate.reset()
             gestureDetector.stop()
             cancelSafewordSession()
         } else if (foreground) {
-            if (gestureWakeMode) gestureDetector.start()
+            if (gestureWakeMode && motionAllowed) gestureDetector.start()
             restartSafewordListening()
         }
     }
@@ -1388,11 +1221,11 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onPause() {
+        unregisterReceiver(batteryReceiver)
+        criticalGate.reset()
         foreground = false
         gestureDetector.stop()
         cancelSafewordSession()
-        // Foreground-only policy. All stop paths enter SEALING synchronously, once.
-        stopEmergency()
         vaultUnlocked = false
         closeMediaPreview()
         stopEvidencePlayback()
@@ -1939,12 +1772,10 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        stopEmergency()
         super.onDestroy()
         gestureDetector.close()
         speechEpoch++
         speechRecognizer?.destroy()
         stopEvidencePlayback()
-        analyzer.close()
     }
 }

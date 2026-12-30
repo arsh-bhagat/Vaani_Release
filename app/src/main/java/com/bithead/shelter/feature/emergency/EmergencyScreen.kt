@@ -27,7 +27,9 @@ import com.bithead.shelter.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: String, alertMessage: String?, listening: Boolean, listeningActive: Boolean, gestureWakeMode: Boolean,
+internal fun EmergencyScreen(power: com.bithead.shelter.domain.usecases.PowerPolicy,
+    criticalGestures: Boolean, pauseAtFive: Boolean, recordingSeconds: Int, recordingStarted: Boolean,
+    emergency: Boolean, isSealing: Boolean, safeword: String, alertMessage: String?, listening: Boolean, listeningActive: Boolean, gestureWakeMode: Boolean,
     gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onListen: (Boolean) -> Unit, onEdit: () -> Unit, onTrigger: () -> Unit, navigate: (Int) -> Unit,
     disguise: () -> Unit, info: (String) -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
@@ -41,8 +43,16 @@ internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: S
                     Icon(Icons.Outlined.CrisisAlert, null, Modifier.size(30.dp), GoldOnPrimary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Heading(if (isSealing) "Sealing evidence" else if (emergency) "Recording active" else "Manually activate VAANI")
-                    Caption("Private capture / trusted-contact SMS")
+                    Heading(when {
+                        isSealing -> "Sealing evidence"
+                        emergency && !recordingStarted -> "Starting recorder"
+                        emergency -> "Recording active"
+                        else -> "Manually activate VAANI"
+                    })
+                    Caption(when {
+                        !emergency && power.smsOnly -> "Low battery • SMS only"
+                        else -> "Audio continues when locked. Stop from VAANI or the notification."
+                    })
                 }
             }
             when {
@@ -50,9 +60,9 @@ internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: S
                 else -> TactileHoldButton(onTrigger, Modifier.featureTarget(FeatureHelp.ALERT))
             }
             alertMessage?.let { Caption(it) }
-            if (emergency) {
+            if (emergency && recordingStarted) {
                 HorizontalDivider(color = BorderSubtle)
-                ActiveRecordingDetails(threatLabel, threatScore, lat, lng, activeIncidentId)
+                ActiveRecordingDetails(threatLabel, threatScore, recordingSeconds, activeIncidentId)
             }
             Caption(if (trustedContactCount == 0) "No trusted contacts configured. Add them in Settings for emergency SMS." else "$trustedContactCount trusted contacts configured. SMS requires permission and cellular service.")
         } }
@@ -62,9 +72,13 @@ internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: S
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Heading("Safeword")
-                    Caption(if (!speechAvailable) "Voice unavailable — check Voice recognition in Settings" else if (gestureWindowOpening) "Opening microphone…" else if (listeningActive) "Microphone listening" else if (gestureWakeMode) "Monitoring motion" else "Microphone paused")
+                    Caption(if (power.smsOnly) {
+                        if (gestureWakeMode && power.motionAllowed(criticalGestures, pauseAtFive))
+                            "Two motion events 5–15 seconds apart send SOS without voice"
+                        else "Motion paused • manual SOS available"
+                    } else if (!speechAvailable) "Voice unavailable — check Voice recognition in Settings" else if (gestureWindowOpening) "Opening microphone…" else if (listeningActive) "Microphone listening" else if (gestureWakeMode) "Monitoring motion" else "Microphone paused")
                 }
-                BrutalSwitch(listening, onListen, enabled = !emergency && !isSealing, label = "Continuous acoustic trigger")
+                BrutalSwitch(listening, onListen, enabled = !emergency && !isSealing && power == com.bithead.shelter.domain.usecases.PowerPolicy.NORMAL, label = "Continuous acoustic trigger")
             }
             Surface(onClick = onEdit, shape = RoundedCornerShape(4.dp), color = SurfaceLowest, border = BorderStroke(1.dp, BorderSubtle)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -72,7 +86,7 @@ internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: S
                     Icon(Icons.Outlined.EditNote, uiText("Edit safeword"), tint = GoldPrimary)
                 }
             }
-            Caption(if (gestureWindowSecondsRemaining > 0) "Listening window: ${gestureWindowSecondsRemaining}s remaining" else if (gestureWakeMode && !listening) "Motion armed / continuous acoustic trigger off" else if (gestureWakeMode) "Motion and continuous acoustic triggers enabled" else if (listening) "Continuous listening while app is foregrounded" else "Acoustic trigger and motion confirmation are off")
+            if (!power.smsOnly) Caption(if (gestureWindowSecondsRemaining > 0) "Listening window: ${gestureWindowSecondsRemaining}s remaining" else if (gestureWakeMode && !listening) "Motion armed / continuous acoustic trigger off" else if (gestureWakeMode) "Motion and continuous acoustic triggers enabled" else if (listening) "Continuous listening while app is foregrounded" else "Acoustic trigger and motion confirmation are off")
         } }
         item { BrutalPanel(header = "03 / Response resources") {
             StatusPill("Public resources", tone = StatusTone.Mesh)
@@ -127,8 +141,7 @@ internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: S
 
 /** Only composed during active emergency recording; no standby panel is shown. */
 @Composable
-private fun ActiveRecordingDetails(label: String, score: Int, lat: Double?, lng: Double?, activeIncidentId: String?) {
-    var audioTab by rememberSaveable(activeIncidentId) { mutableIntStateOf(0) }
+private fun ActiveRecordingDetails(label: String, score: Int, seconds: Int, activeIncidentId: String?) {
     val captureStartedAt = activeIncidentId?.toLongOrNull()
     var elapsedSeconds by remember(activeIncidentId) { mutableLongStateOf(0L) }
     LaunchedEffect(captureStartedAt) {
@@ -143,13 +156,7 @@ private fun ActiveRecordingDetails(label: String, score: Int, lat: Double?, lng:
         AudioWaveformSimulator(true, Modifier.align(Alignment.CenterHorizontally))
         if (captureStartedAt != null) TimerDisplay(elapsedSeconds, Modifier.align(Alignment.CenterHorizontally))
         Text(uiText("Recording…"), Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.headlineSmall)
-        Caption("Seals when paused or after 5 minutes")
-        TabRow(selectedTabIndex = audioTab, containerColor = ShelterSurfaceRaised) {
-            listOf("Audio", "Location").forEachIndexed { index, title ->
-                Tab(audioTab == index, onClick = { audioTab = index }, text = { Text(uiText(title)) })
-            }
-        }
-        if (audioTab == 0) ThreatMeter(label, score)
-        else Caption(if (lat != null && lng != null) "Last sealed location: $lat, $lng" else "A location fix is requested when evidence is sealed.")
+        Caption(if (seconds == 120) "Auto-seals after 2 minutes" else "Auto-seals after 5 minutes")
+        if (seconds == 300) ThreatMeter(label, score)
     }
 }

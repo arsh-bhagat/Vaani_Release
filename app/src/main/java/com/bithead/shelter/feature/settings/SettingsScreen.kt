@@ -35,7 +35,9 @@ import com.bithead.shelter.ui.theme.*
 import java.util.Date
 
 @Composable
-internal fun SettingsScreen(safeword: String, listening: Boolean, onListen: (Boolean) -> Unit,
+internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPolicy,
+    criticalGestures: Boolean, pauseAtFive: Boolean, setOptions: (Boolean, Boolean) -> Unit,
+    safeword: String, listening: Boolean, onListen: (Boolean) -> Unit,
     gestureWakeMode: Boolean, onGestureWakeModeChange: (Boolean) -> Unit, edit: () -> Unit,
     disguiseEnabled: Boolean, onDisguiseEnabledChange: (Boolean) -> Unit, disguise: () -> Unit, info: (String) -> Unit,
     unlocked: Boolean, unlock: () -> Unit,
@@ -60,19 +62,35 @@ internal fun SettingsScreen(safeword: String, listening: Boolean, onListen: (Boo
             if (!tourEnabled) Caption(stringResource(R.string.tour_wait))
         } }
         item { Panel { Heading("Protection preferences"); Caption("Local capture • notes disguise"); Badge(if (listening || gestureWakeMode) "Enabled" else "Paused") } }
+        item { Panel {
+            Heading("Battery protection")
+            Caption("At 20% or in Battery Saver, voice checks last 8 seconds and recordings last 2 minutes. At 10% or below, new alerts use SMS only.")
+            Caption("Two motion events 5–15 seconds apart send SOS without voice")
+            Caption("Requires motion mode and VAANI open. Accidental movements can send real SMS and your permitted location.")
+            if (unlocked) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(uiText("Enable two-motion SOS at 10% or less"), Modifier.weight(1f))
+                    BrutalSwitch(criticalGestures, { setOptions(it, pauseAtFive) }, label = "Enable two-motion SOS at 10% or less")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(uiText("Pause motion at 5% or less"), Modifier.weight(1f))
+                    BrutalSwitch(pauseAtFive, { setOptions(criticalGestures, it) }, label = "Pause motion at 5% or less")
+                }
+            } else Button(onClick = unlock) { Text(uiText("Unlock vault")) }
+        } }
         item { Heading("ACOUSTIC TRIGGER") }
         item { Panel(color = ShelterSurfaceRaised) {
             Caption("Current safeword phrase")
             Heading("“$safeword”")
             Action("Edit safeword", Icons.Outlined.Edit, edit, primary = false)
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Continuous acoustic trigger"), Modifier.weight(1f)); BrutalSwitch(listening, onListen, label = "Continuous acoustic trigger") }
-            Caption("Turning this off stops continuous listening. Motion confirmation stays independently armed and can still listen for your safeword for 15 seconds.")
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Continuous acoustic trigger"), Modifier.weight(1f)); BrutalSwitch(listening, onListen, enabled = power == com.bithead.shelter.domain.usecases.PowerPolicy.NORMAL, label = "Continuous acoustic trigger") }
+            Caption("Continuous listening pauses in power saving modes.")
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(uiText("Motion confirmation (15s window)"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(uiText("Motion confirmation"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 BrutalSwitch(gestureWakeMode, onGestureWakeModeChange, label = "Motion confirmation")
             }
-            Caption("Uses accelerometer and gyroscope rules; no trained model is needed. A possible drop or snatch opens a 15-second safeword window while VAANI or Notes is open in the foreground. No safeword means no alert.")
+            Caption("Motion checks for your safeword for up to 15 seconds above 10% battery.")
             Caption("Motion rules can miss events or respond to ordinary handling. Test on your device before relying on this feature.")
             Caption("Offline recognition depends on your device.")
             FeatureHelpLink(FeatureHelp.GESTURE)

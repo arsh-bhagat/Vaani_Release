@@ -2,9 +2,31 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
-## Batch 2A — interrupted captures and foreground recording
+## Batch 2A.1 — emergency audio and battery behavior
 
-* Emergency audio stops on pause, including app switching, screen lock and activity recreation. System dialogs can also pause the activity. The recorder releases before encryption. Returning does not resume the previous recording or resend its alert. Camera video requests a stop on pause.
+Start SOS with VAANI visible. The app attempts SMS first. With microphone permission, a foreground service can continue an active audio recording through app switches, rotation or screen lock. Allow notifications for the **Stop and seal** action, or reopen VAANI to stop. Video still stops on pause. Android or the user can terminate the service. It never automatically restarts or resends SMS.
+
+**Motion and voice triggers require VAANI or Notes in the foreground.** Continuous listening is off on new installs. Existing preferences are retained. Enable motion in Settings for gesture-first detection. Keep continuous listening off for this workflow. The app checks battery capacity and Android Battery Saver on motion and SOS. A recording keeps the limit selected at activation.
+
+| Battery at trigger | Voice confirmation after motion | New SOS audio | Requested location interval |
+| --- | --- | --- | --- |
+| Above 20% | 15 seconds | 5 minutes maximum | 30 seconds |
+| 11–20% or Battery Saver above 10% | 8 seconds, continuous listening paused | 2 minutes maximum, audio analysis off | 60 seconds |
+| 6–10% | Off | Off | 110 seconds, network only |
+| 0–5% | Off, motion paused by default | Off | 110 seconds, network only |
+
+At 10% or below, manual SOS still works. Motion pauses unless you unlock the vault and separately enable two-motion SOS. This can send real messages without speech confirmation. Two detections 5–15 seconds apart trigger one attempt, followed by a 60-second cooldown in the current process. Ordinary handling can cause false alerts. The 5% pause overrides this option unless explicitly disabled. An unsupported battery reading uses normal or Battery Saver behavior and never enables direct motion SMS.
+
+Location sharing is optional. The SMS and audio entry use the same eligible fix at trigger time. SMS proceeds without waiting for a new fix, so it may omit coordinates, especially if network location is unavailable.
+
+### Device validation before release
+
+* Use consenting test contacts. Start recording, lock immediately and after five seconds, then verify playable audio spans the lock. Repeat with rotation, app switching, notification permission denied, notification stop, timeout, incoming calls and process termination. Check for duplicate SMS, vault entries and accidental restarts.
+* Test the 21/20, 11/10 and 6/5 boundaries, Battery Saver, permission changes and motion opt-in. Check Android microphone indicators, SMS counts and location age. Test ordinary walking and bag movements for false alerts. Battery simulation only tests switching logic.
+* Measure real drain unplugged at fixed brightness, network and temperature. Compare equal one-hour foreground runs with motion off, motion only and motion with repeated listening windows. Repeat each three times with identical movement and location settings. Use charge-counter deltas where available and Android battery stats to compare drain per hour. Separately compare identical SOS attempts with and without recording. Measure locked recording separately because motion pauses when locked. The two sensors request 50 Hz each. No measured savings are claimed.
+
+## Interrupted captures
+
 * If Android kills the process before finalization, open VAANI again and unlock the vault. Recognized pending audio, photo and video files are encrypted locally when possible. A failed encryption leaves a private plaintext file with a warning in the unlocked vault. Free space and retry, or confirm permanent deletion.
 * **Recover file** decrypts to private temporary storage and checks image decoding or track metadata and duration. A readable file can join the vault with a recovered label. This cannot repair a damaged container or guarantee that every frame will play. Recovery does not send texts. Only authenticated users can initiate recovery or discard.
 * Test on a dedicated phone using synthetic media. Record, switch apps, rotate, lock and unlock, and verify one finalized entry per activation. Interrupt before finalization, reopen and verify private recovery controls disappear when locked. Repeat with storage full, a media interruption and an unplayable clip. Confirm SMS counts and verify vault integrity after each test.

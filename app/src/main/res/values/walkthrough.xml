@@ -22,7 +22,7 @@
     <string name="feature_safeword_title">Safeword protection</string>
     <string name="feature_safeword_body">Choose your trigger phrase and enable continuous acoustic listening while the app is open in the foreground. Turning it off does not disable motion confirmation or its 15-second safeword window. Offline recognition depends on your device.</string>
     <string name="feature_alert_title">Record and alert</string>
-    <string name="feature_alert_body">Hold the alert control for two seconds to record audio. Configured trusted contacts can receive one SMS when permission is granted. Stop and seal encrypts the evidence on this device.</string>
+    <string name="feature_alert_body">Hold SOS for two seconds. With permission, configured contacts can receive one SMS. Audio can continue after locking until stopped or timed out, then encrypts locally. At 10% or below, new alerts skip audio.</string>
     <string name="feature_contacts_title">Trusted contacts</string>
     <string name="feature_contacts_body">Add the people you want to alert in Settings. Emergency SMS goes only to configured contacts when SMS permission is granted.</string>
     <string name="feature_vault_title">Encrypted evidence vault</string>
@@ -40,7 +40,7 @@
     <string name="feature_replay_title">Replay the walkthrough</string>
     <string name="feature_replay_body">Return to Help &amp; onboarding in Settings to replay this tour anytime. Feature help also lets you review individual explanations.</string>
     <string name="feature_gesture_title">Motion confirmation</string>
-    <string name="feature_gesture_body">Motion mode uses accelerometer and gyroscope rules without a trained model. A possible drop or snatch opens a 15-second safeword window even when continuous acoustic listening is off. A recognized safeword is required to activate an emergency. Detection works only while VAANI or Notes is open in the foreground. Ordinary handling can trigger a window, and some events may be missed.</string>
+    <string name="feature_gesture_body">Motion works only while VAANI or Notes is in front. It opens a 15-second safeword window (8 in power saving). At 10% or below, optional direct SOS can send without speech after two detections 5–15 seconds apart. Ordinary movement can cause false alerts.</string>
     <string name="feature_location_title">Location protection</string>
     <string name="feature_location_body">Track while armed keeps a timestamped last known location ready for emergency SMS. Android shows an ongoing notification while tracking is active.</string>
     <string name="feature_security_title">Device and vault security</string>

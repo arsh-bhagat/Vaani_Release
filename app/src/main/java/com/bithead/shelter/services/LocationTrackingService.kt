@@ -4,6 +4,10 @@ import com.bithead.shelter.ui.localization.UiLanguage
 import com.bithead.shelter.ui.localization.tr
 
 import android.Manifest
+import com.bithead.shelter.domain.usecases.PowerPolicy
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -64,10 +68,20 @@ class LocationTrackingService : Service(), LocationListener {
 
     private lateinit var manager: LocationManager
 
+    private var subscribed: PowerPolicy? = null
+    private val changes = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (subscribed != null && readPowerPolicy() != subscribed) subscribe()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         UiLanguage.initialize(applicationContext)
         manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        ContextCompat.registerReceiver(this, changes, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -115,14 +129,21 @@ class LocationTrackingService : Service(), LocationListener {
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private fun subscribe() {
+        val policy = readPowerPolicy()
+        subscribed = policy
+        runCatching { manager.removeUpdates(this) }
+        if (!hasLocationPermission()) {
+            stopSelf()
+            return
+        }
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val providers = buildList {
             add(LocationManager.NETWORK_PROVIDER)
-            if (fine) add(LocationManager.GPS_PROVIDER)
+            if (fine && !policy.smsOnly) add(LocationManager.GPS_PROVIDER)
         }
         providers.forEach { provider ->
             if (runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)) {
-                runCatching { manager.requestLocationUpdates(provider, 30_000L, 0f, this, mainLooper) }
+                runCatching { manager.requestLocationUpdates(provider, policy.locationIntervalMs, 0f, this, mainLooper) }
             }
         }
     }
@@ -130,6 +151,7 @@ class LocationTrackingService : Service(), LocationListener {
     override fun onLocationChanged(location: Location) = LocationCache.save(location)
 
     override fun onDestroy() {
+        unregisterReceiver(changes)
         runCatching { manager.removeUpdates(this) }
         LocationCache.setEnabled(false)
         super.onDestroy()

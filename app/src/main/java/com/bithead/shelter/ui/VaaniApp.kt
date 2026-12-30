@@ -93,6 +93,10 @@ fun VaaniApp(
     onPickContact: () -> Unit, onLocationTrackingChange: (Boolean) -> Unit,
     onRequestSmsPermission: () -> Unit, onImportMedia: () -> Unit,
     pendingEvidenceDir: java.io.File, activeIncidentId: String?, onMediaCaptured: (java.io.File) -> Unit,
+    power: com.bithead.shelter.domain.usecases.PowerPolicy = com.bithead.shelter.domain.usecases.PowerPolicy.NORMAL,
+    criticalGestures: Boolean = false, pauseAtFive: Boolean = true,
+    onBatteryOptions: (Boolean, Boolean) -> Unit = { _, _ -> },
+    recordingSeconds: Int = 300, recordingStarted: Boolean = true,
     interruptedItems: List<InterruptedItem> = emptyList(),
     onInterruptedAction: (InterruptedItem, Boolean) -> Unit = { _, _ -> },
     onInterruptedCapture: (java.io.File) -> Unit = {},
@@ -323,7 +327,7 @@ fun VaaniApp(
                 }
             }
             else when (tab) {
-                0 -> EmergencyScreen(isEmergency, isSealing, safeword, alertMessage, listening, listeningActive, gestureWakeMode,
+                0 -> EmergencyScreen(power, criticalGestures, pauseAtFive, recordingSeconds, recordingStarted, isEmergency, isSealing, safeword, alertMessage, listening, listeningActive, gestureWakeMode,
                     gestureWindowOpening, gestureWindowSecondsRemaining, onListeningChange, onEditSafeword, onTrigger,
                     { tab = it }, disguise, { message = it }, decoyDelay, { if (it == 0) decoyCall = true else decoyDelay = it }, trustedContacts.size,
                     { showCamera = true }, { onLockVault(); blackout = true }, speechAvailable,
@@ -335,7 +339,7 @@ fun VaaniApp(
                     onLockVault, locationTracking, cachedLocation, smsStatuses, interruptedItems, onInterruptedAction)
                 2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation) { message = it }
                 3 -> SupportScreen(disguise)
-                4 -> SettingsScreen(safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech)
+                4 -> SettingsScreen(power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech)
             }
         }
     }
