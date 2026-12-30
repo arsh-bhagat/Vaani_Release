@@ -218,7 +218,6 @@ Location protection on|स्थान सुरक्षा चालू है
 Location protection off|स्थान सुरक्षा बंद है|स्थान संरक्षण बंद आहे
 WAITING FOR LOCATION|स्थान की प्रतीक्षा है|स्थानाची प्रतीक्षा आहे
 Emergency SMS includes a maps link when a location is available.|स्थान उपलब्ध होने पर आपातकालीन SMS में नक्शे का लिंक शामिल होता है।|स्थान उपलब्ध असल्यास आपत्कालीन SMS मध्ये नकाशाची लिंक असते.
-After recording is sealed, the original trusted contacts receive its encrypted-file SHA-256 hash in a follow-up SMS.|रिकॉर्डिंग सुरक्षित होने के बाद मूल विश्वसनीय संपर्कों को अगले SMS में उसकी एन्क्रिप्टेड फ़ाइल का SHA-256 हैश मिलता है।|रेकॉर्डिंग सुरक्षित झाल्यानंतर मूळ विश्वासू संपर्कांना पुढील SMS मध्ये कूटबद्ध फाइलचा SHA-256 हॅश मिळतो.
 No SMS delivery receipts yet|अभी SMS पहुँचने की पुष्टि नहीं मिली|अद्याप SMS पोहोचल्याची पावती नाही
 Send failed|भेजना असफल रहा|पाठवणे अयशस्वी झाले
 Capture|कैप्चर करें|टिपा
@@ -494,3 +493,13 @@ Preview: no police or NGO alert was sent.|पूर्वावलोकन: प
 About preview actions|पूर्वावलोकन कार्यों के बारे में|पूर्वावलोकन कृतींबद्दल
 Test interface quietly|बिना अलर्ट इंटरफ़ेस जाँचें|सूचना न पाठवता इंटरफेस तपासा
 Interface check complete. No recording was started and no contacts were notified. To test real recording, use the activation hold on Vaani.|इंटरफ़ेस की जाँच पूरी हुई। रिकॉर्डिंग शुरू नहीं हुई और संपर्कों को सूचित नहीं किया गया। असली रिकॉर्डिंग जाँचने के लिए वाणी में सक्रियण बटन दबाए रखें।|इंटरफेस तपासणी पूर्ण. रेकॉर्डिंग सुरू झाले नाही आणि संपर्कांना कळवले नाही. खरे रेकॉर्डिंग तपासण्यासाठी वाणीमधील सक्रियकरण बटण दाबून धरा.
+SOS unavailable|SOS उपलब्ध नहीं|SOS उपलब्ध नाही
+SOS failed|SOS विफल|SOS अयशस्वी
+Some SOS messages failed|कुछ SOS संदेश विफल रहे|काही SOS संदेश अयशस्वी झाले
+Sending SOS|SOS भेज रहे हैं|SOS पाठवत आहे
+SOS sent|SOS भेजा गया|SOS पाठवला
+SOS delivered|SOS पहुँच गया|SOS पोहोचला
+Microphone permission denied|माइक्रोफ़ोन अनुमति नहीं मिली|मायक्रोफोनची परवानगी नाकारली
+Recorder busy|रिकॉर्डर व्यस्त है|रेकॉर्डर व्यस्त आहे
+Share location in SOS|SOS में स्थान साझा करें|SOS मध्ये स्थान शेअर करा
+Tracks until stopped. SOS includes only fixes up to two minutes old.|रोकने तक स्थान ट्रैक होगा। SOS में केवल पिछले दो मिनट का स्थान जाएगा।|थांबवेपर्यंत स्थान ट्रॅक होईल. SOS मध्ये फक्त मागील दोन मिनिटांतील स्थान जाईल.

@@ -51,17 +51,16 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
     cachedLocation: CachedLocation?, smsStatuses: List<ContactAlertStatus>) {
     val uiLanguage = com.bithead.shelter.ui.localization.LocalUiLanguage.current
     val dateFormat = remember(uiLanguage) { SimpleDateFormat("dd MMM, HH:mm", Locale.forLanguageTag(uiLanguage)) }
-    var pendingDeletion by remember { mutableStateOf<Evidence?>(null) }
+    var pendingDeletion by remember(unlocked) { mutableStateOf<Evidence?>(null) }
     val incidents = remember(evidence) { evidence.groupBy { it.incidentId ?: "legacy-${it.id}" }.entries.toList() }
     LazyColumn(state = LocalWalkthrough.current?.lists?.get(1) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(key = "vault") { Panel(Modifier.featureTarget(FeatureHelp.VAULT)) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Lock, null, tint = ShelterSafe); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Heading("Stealth Evidence Vault"); Caption("On-device • AES-256-GCM") }; Badge(if (unlocked) "Unlocked" else "Locked") } } }
-        item { BrutalPanel(header = "01 / Emergency location SMS") {
+        if (unlocked) item { BrutalPanel(header = "01 / Emergency location SMS") {
             StatusPill(if (locationTracking) "Location protection on" else "Location protection off", tone = StatusTone.Mesh)
             Text(uiText(cachedLocation?.let { String.format(Locale.ROOT, "%.5f°, %.5f°", it.latitude, it.longitude) }
                 ?: "WAITING FOR LOCATION"), style = MaterialTheme.typography.labelLarge)
             cachedLocation?.let { Caption("Last fix: ${dateFormat.format(Date(it.timestampMillis))}") }
             Caption("Emergency SMS includes a maps link when a location is available.")
-            Caption("After recording is sealed, the original trusted contacts receive its encrypted-file SHA-256 hash in a follow-up SMS.")
             if (smsStatuses.isEmpty()) Caption("No SMS delivery receipts yet")
             else smsStatuses.forEach { status ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -121,7 +120,7 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
             }
         }
     }
-    pendingDeletion?.let { entry ->
+    if (unlocked) pendingDeletion?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingDeletion = null },
             title = { Text(uiText(if (entry.deletedFileHash == null) "Delete evidence?" else "Retry deletion?")) },

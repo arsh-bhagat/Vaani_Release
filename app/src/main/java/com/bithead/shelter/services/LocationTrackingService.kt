@@ -35,44 +35,22 @@ object LocationCache {
     val latest = MutableStateFlow<CachedLocation?>(null)
     val trackingEnabled = MutableStateFlow(false)
 
-    fun restore(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        trackingEnabled.value = prefs.getBoolean("enabled", false)
-        if (prefs.contains("latitude") && prefs.contains("longitude")) {
-            latest.value = CachedLocation(
-                Double.fromBits(prefs.getLong("latitude", 0L)),
-                Double.fromBits(prefs.getLong("longitude", 0L)),
-                prefs.getLong("timestamp", 0L),
-                prefs.getFloat("accuracy", 0f).takeIf { it > 0f }
-            )
-        }
+    // Only the active tracking session may supply a fix. Never restore map or old session data.
+    fun clearLegacyStorage(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
-    fun setEnabled(context: Context, enabled: Boolean) {
+    fun setEnabled(enabled: Boolean) {
+        latest.value = null
         trackingEnabled.value = enabled
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
     }
 
-    fun save(context: Context, location: Location) {
-        if (!location.latitude.isFinite() || !location.longitude.isFinite()) return
-        val fix = CachedLocation(
-            location.latitude, location.longitude,
-            location.time.takeIf { it > 0L } ?: System.currentTimeMillis(),
-            location.accuracy.takeIf { location.hasAccuracy() && it > 0f }
-        )
-        save(context, fix)
-    }
-
-    fun save(context: Context, fix: CachedLocation) {
-        if (!fix.latitude.isFinite() || !fix.longitude.isFinite()) return
-        if ((latest.value?.timestampMillis ?: 0L) > fix.timestampMillis) return
-        latest.value = fix
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putLong("latitude", fix.latitude.toBits())
-            .putLong("longitude", fix.longitude.toBits())
-            .putLong("timestamp", fix.timestampMillis)
-            .putFloat("accuracy", fix.accuracyMeters ?: 0f)
-            .apply()
+    fun save(location: Location) {
+        if (!trackingEnabled.value || location.time <= 0L) return
+        if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return
+        if ((latest.value?.timestampMillis ?: 0L) > location.time) return
+        latest.value = CachedLocation(location.latitude, location.longitude, location.time,
+            location.accuracy.takeIf { location.hasAccuracy() && it > 0f })
     }
 }
 
@@ -96,7 +74,7 @@ class LocationTrackingService : Service(), LocationListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            LocationCache.setEnabled(this, false)
+            LocationCache.setEnabled(false)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -116,7 +94,7 @@ class LocationTrackingService : Service(), LocationListener {
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(tr("Location protection active"))
-            .setContentText(tr("Last known location ready for emergency alerts"))
+            .setContentText(tr("Share location in SOS"))
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, tr("Stop"), stop)
@@ -129,7 +107,7 @@ class LocationTrackingService : Service(), LocationListener {
             stopSelf()
             return START_NOT_STICKY
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun hasLocationPermission(): Boolean =
@@ -143,17 +121,17 @@ class LocationTrackingService : Service(), LocationListener {
             if (fine) add(LocationManager.GPS_PROVIDER)
         }
         providers.forEach { provider ->
-            runCatching { manager.getLastKnownLocation(provider) }.getOrNull()?.let { LocationCache.save(this, it) }
             if (runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)) {
-                runCatching { manager.requestLocationUpdates(provider, 30_000L, 25f, this, mainLooper) }
+                runCatching { manager.requestLocationUpdates(provider, 30_000L, 0f, this, mainLooper) }
             }
         }
     }
 
-    override fun onLocationChanged(location: Location) = LocationCache.save(this, location)
+    override fun onLocationChanged(location: Location) = LocationCache.save(location)
 
     override fun onDestroy() {
         runCatching { manager.removeUpdates(this) }
+        LocationCache.setEnabled(false)
         super.onDestroy()
     }
 }

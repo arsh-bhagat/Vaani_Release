@@ -27,7 +27,7 @@ import com.bithead.shelter.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: String, count: Int, listening: Boolean, listeningActive: Boolean, gestureWakeMode: Boolean,
+internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: String, alertMessage: String?, listening: Boolean, listeningActive: Boolean, gestureWakeMode: Boolean,
     gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onListen: (Boolean) -> Unit, onEdit: () -> Unit, onTrigger: () -> Unit, navigate: (Int) -> Unit,
     disguise: () -> Unit, info: (String) -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
@@ -46,10 +46,10 @@ internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: S
                 }
             }
             when {
-                isSealing -> Action("Sealing evidence…", Icons.Outlined.Lock, {}, enabled = false)
                 emergency -> BrutalButton(onTrigger, Modifier.fillMaxWidth(), tone = BrutalButtonTone.Emergency) { Text(uiText("STOP & SEAL EVIDENCE")) }
                 else -> TactileHoldButton(onTrigger, Modifier.featureTarget(FeatureHelp.ALERT))
             }
+            alertMessage?.let { Caption(it) }
             if (emergency) {
                 HorizontalDivider(color = BorderSubtle)
                 ActiveRecordingDetails(threatLabel, threatScore, lat, lng, activeIncidentId)
@@ -114,7 +114,7 @@ internal fun EmergencyScreen(emergency: Boolean, isSealing: Boolean, safeword: S
         } }
         item { BrutalPanel(header = "06 / Local evidence") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Heading("Stealth vault"); Caption("$count sealed items / on this device") }
+                Column(Modifier.weight(1f)) { Heading("Stealth vault"); Caption("Unlock vault") }
                 StatusPill("AES-256")
             }
             Action("Open encrypted vault", Icons.Outlined.FolderSpecial, { navigate(1) }, primary = false)

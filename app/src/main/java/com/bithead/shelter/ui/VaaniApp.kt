@@ -92,6 +92,7 @@ fun VaaniApp(
     onPickContact: () -> Unit, onLocationTrackingChange: (Boolean) -> Unit,
     onRequestSmsPermission: () -> Unit, onImportMedia: () -> Unit,
     pendingEvidenceDir: java.io.File, activeIncidentId: String?, onMediaCaptured: (java.io.File) -> Unit,
+    alertMessage: String? = null,
     speechStatus: String = "Voice support has not been checked",
     speechAvailable: Boolean = true,
     onUseSuggestedSafeword: (String) -> Unit = {},
@@ -317,11 +318,11 @@ fun VaaniApp(
                 }
             }
             else when (tab) {
-                0 -> EmergencyScreen(isEmergency, isSealing, safeword, evidence.size, listening, listeningActive, gestureWakeMode,
+                0 -> EmergencyScreen(isEmergency, isSealing, safeword, alertMessage, listening, listeningActive, gestureWakeMode,
                     gestureWindowOpening, gestureWindowSecondsRemaining, onListeningChange, onEditSafeword, onTrigger,
                     { tab = it }, disguise, { message = it }, decoyDelay, { if (it == 0) decoyCall = true else decoyDelay = it }, trustedContacts.size,
                     { showCamera = true }, { onLockVault(); blackout = true }, speechAvailable,
-                    threatLabel, threatScore, lat, lng, activeIncidentId)
+                    threatLabel, threatScore, lat.takeIf { vaultUnlocked }, lng.takeIf { vaultUnlocked }, activeIncidentId)
                 1 -> VaultScreen(isEmergency, isSealing, evidence, vaultUnlocked, biometricAvailable,
                     onTrigger, onUnlockVault, onVerifyChain, playbackState, onPlaybackToggle, onPlaybackStop,
                     onPlaybackSeek, mediaPreviewState, onOpenMedia, onCloseMedia, onExport, onDeleteEvidence,
@@ -329,7 +330,7 @@ fun VaaniApp(
                     onLockVault, locationTracking, cachedLocation, smsStatuses)
                 2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation) { message = it }
                 3 -> SupportScreen(disguise)
-                4 -> SettingsScreen(safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech)
+                4 -> SettingsScreen(safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, disguiseEnabled, onDisguiseEnabledChange, disguise, { message = it }, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech)
             }
         }
     }
@@ -358,6 +359,6 @@ fun VaaniApp(
             title = { Text(uiText("Incoming call · Home")) }, text = { Text(uiText("Local decoy call. It does not place a real call or play a voice clip.")) },
             confirmButton = { TextButton(onClick = { decoyCall = false }) { Text(uiText("End call")) } })
     }
-    if (mediaPreviewState.evidenceId != null) MediaPreview(mediaPreviewState, onCloseMedia)
+    if (vaultUnlocked && mediaPreviewState.evidenceId != null) MediaPreview(mediaPreviewState, onCloseMedia)
     } // Shared app / walkthrough coordinate root
 }

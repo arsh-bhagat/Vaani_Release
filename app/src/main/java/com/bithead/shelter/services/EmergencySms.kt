@@ -55,10 +55,6 @@ object EmergencySms {
         dispatch(context, contacts, body, "SOS")
     }
 
-    fun sendEvidenceHash(context: Context, contacts: List<TrustedContact>, incidentId: String, fileSha256: String) {
-        dispatch(context, contacts, EvidenceHashSms.body(incidentId, fileSha256), "Evidence hash")
-    }
-
     private fun dispatch(context: Context, contacts: List<TrustedContact>, body: String, label: String) {
         val batchId = UUID.randomUUID().toString()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("batch_id", batchId).apply()
@@ -88,7 +84,7 @@ object EmergencySms {
         contacts.forEachIndexed { index, contact ->
             try {
                 val parts = manager.divideMessage(body)
-                // SOS and the full hash follow-up each fit a single SMS.
+                // The SOS fits a single SMS.
                 require(parts.size == 1) { "Emergency message is too long for one SMS" }
                 val request = (System.currentTimeMillis() % 100_000L).toInt() + index * 2
                 val sent = PendingIntent.getBroadcast(context, request,
@@ -111,7 +107,7 @@ object EmergencySms {
     }
 
     fun update(context: Context, number: String, status: String, batchId: String) {
-        // A late SOS receipt must not be reported as delivery of the evidence hash.
+        // Ignore receipts for an older incident.
         if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("batch_id", null) != batchId) return
         persist(context, statuses.value.map { if (it.number == number) it.copy(status = status) else it })
     }

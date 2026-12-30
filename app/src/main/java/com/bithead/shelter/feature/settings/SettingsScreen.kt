@@ -38,6 +38,7 @@ import java.util.Date
 internal fun SettingsScreen(safeword: String, listening: Boolean, onListen: (Boolean) -> Unit,
     gestureWakeMode: Boolean, onGestureWakeModeChange: (Boolean) -> Unit, edit: () -> Unit,
     disguiseEnabled: Boolean, onDisguiseEnabledChange: (Boolean) -> Unit, disguise: () -> Unit, info: (String) -> Unit,
+    unlocked: Boolean, unlock: () -> Unit,
     trustedContacts: List<TrustedContact>, smsStatuses: List<ContactAlertStatus>, locationTracking: Boolean,
     cachedLocation: CachedLocation?, onAddContact: (String, String) -> Unit, onRemoveContact: (String) -> Unit,
     onPickContact: () -> Unit, onLocationTrackingChange: (Boolean) -> Unit,
@@ -45,8 +46,8 @@ internal fun SettingsScreen(safeword: String, listening: Boolean, onListen: (Boo
     replay: () -> Unit, featureHelp: () -> Unit, tourEnabled: Boolean, speechStatus: String,
     onUseSuggestedSafeword: (String) -> Unit, onRefreshSpeech: () -> Unit, onDownloadSpeech: () -> Unit) {
     val context = LocalContext.current
-    var contactName by rememberSaveable { mutableStateOf("") }
-    var contactNumber by rememberSaveable { mutableStateOf("") }
+    var contactName by remember(unlocked) { mutableStateOf("") }
+    var contactNumber by remember(unlocked) { mutableStateOf("") }
     LazyColumn(modifier = Modifier.testTag("settings_list"), state = LocalWalkthrough.current?.lists?.get(4) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(key = "ui_language") { UiLanguageSettingsCard(tourEnabled) }
         item(key = "google_account") { GoogleAccountPanel() }
@@ -79,19 +80,23 @@ internal fun SettingsScreen(safeword: String, listening: Boolean, onListen: (Boo
         } }
         item { Heading("DEVICE & VAULT SECURITY") }
         item { Panel { Heading("Biometric vault lock"); FeatureHelpLink(FeatureHelp.SECURITY); Caption("Uses your device fingerprint, face, or screen lock. The vault locks when the app leaves the foreground."); Action("Device security settings", Icons.Outlined.Fingerprint, { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }, primary = false) } }
-        item { Panel { Heading("Location protection"); FeatureHelpLink(FeatureHelp.LOCATION); Caption("Keeps a timestamped last known location ready for emergency SMS. Android shows an ongoing notification while active."); Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Track while armed"), Modifier.weight(1f)); BrutalSwitch(locationTracking, onLocationTrackingChange, label = "Location tracking") }; Caption(if (cachedLocation == null) "No location fix cached yet" else "Last fix: ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, context.resources.configuration.locales[0]).format(Date(cachedLocation.timestampMillis))}") } }
+        item { Panel { Heading("Location protection"); FeatureHelpLink(FeatureHelp.LOCATION); Caption("Tracks until stopped. SOS includes only fixes up to two minutes old."); Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Share location in SOS"), Modifier.weight(1f)); BrutalSwitch(locationTracking, onLocationTrackingChange, label = "Share location in SOS") }; if (unlocked) Caption(if (cachedLocation == null) "No location fix cached yet" else "Last fix: ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, context.resources.configuration.locales[0]).format(Date(cachedLocation.timestampMillis))}") } }
         item(key = "contacts") {
-            Panel {
+            Panel(Modifier.featureTarget(FeatureHelp.CONTACTS)) {
                 Heading("Trusted contacts")
                 FeatureHelpLink(FeatureHelp.CONTACTS)
                 Caption("Emergency SMS sends only to contacts you add here.")
+                if (!unlocked) {
+                    Button(onClick = unlock) { Text(uiText("Unlock vault")) }
+                    return@Panel
+                }
                 trustedContacts.forEach { contact ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text(contact.name); Caption(contact.number) }
                         TextButton(onClick = { onRemoveContact(contact.number) }) { Text(uiText("Remove")) }
                     }
                 }
-                Column(Modifier.fillMaxWidth().featureTarget(FeatureHelp.CONTACTS),
+                Column(Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(contactName, { contactName = it }, Modifier.fillMaxWidth(),
                         label = { Text(uiText("Name")) }, singleLine = true)

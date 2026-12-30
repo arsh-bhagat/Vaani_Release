@@ -1,5 +1,8 @@
 package com.bithead.shelter
 
+import androidx.activity.viewModels
+import com.bithead.shelter.domain.usecases.SendEmergencyAlert
+import com.bithead.shelter.feature.emergency.EmergencyViewModel
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -81,7 +84,7 @@ class MainActivity : FragmentActivity() {
 
     private enum class CaptureState { IDLE, RECORDING, SEALING }
 
-    private data class SealResult(val entryId: Long, val rawDeleted: Boolean, val fileSha256: String)
+    private data class SealResult(val entryId: Long, val rawDeleted: Boolean)
 
     private data class RecoveryResult(val recovered: Int, val failure: String? = null)
 
@@ -114,7 +117,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var db: AppDatabase
     private var recorder: MediaRecorder? = null
     private var rawFile: File? = null
-    private var activeSmsContacts: List<TrustedContact> = emptyList()
+    private val emergencyModel by viewModels<EmergencyViewModel>()
     private var activeIncidentId by mutableStateOf<String?>(null)
     private var mediaSealsPending by mutableIntStateOf(0)
     private var trustedContacts by mutableStateOf<List<TrustedContact>>(emptyList())
@@ -209,7 +212,7 @@ class MainActivity : FragmentActivity() {
         key = loadOrCreateMasterKey()
         trustedContacts = TrustedContacts.load(this)
         EmergencySms.restore(this)
-        LocationCache.restore(this)
+        LocationCache.clearLegacyStorage(this)
         lifecycleScope.launch(Dispatchers.IO) {
             cacheDir.listFiles { file -> file.name.startsWith("temp_play_") || file.name.startsWith("temp_preview_") }
                 ?.forEach(File::delete)
@@ -261,6 +264,7 @@ class MainActivity : FragmentActivity() {
                         setWalkthroughActive(false)
                         if (wasPending) requestPermissionsIfNeeded()
                     },
+                    alertMessage = emergencyModel.message(smsStatuses),
                     isEmergency = captureState == CaptureState.RECORDING,
                     isSealing = captureState == CaptureState.SEALING,
                     safeword = safewordState,
@@ -280,9 +284,7 @@ class MainActivity : FragmentActivity() {
                         when (captureState) {
                             CaptureState.IDLE -> activateEmergency()
                             CaptureState.RECORDING -> stopEmergency()
-                            CaptureState.SEALING -> lifecycleScope.launch {
-                                snackbarHostState.showSnackbar("Please wait while the previous recording is sealed")
-                            }
+                            CaptureState.SEALING -> activateEmergency()
                         }
                     },
                     onEditSafeword = { showSafewordDialog = true },
@@ -497,8 +499,7 @@ class MainActivity : FragmentActivity() {
                 communityLng = fix.longitude
                 communityAccuracy = fix.accuracyMeters
                 communityLocationTime = fix.timestampMillis
-                LocationCache.save(this@MainActivity,
-                    com.bithead.shelter.services.CachedLocation(fix.latitude, fix.longitude, fix.timestampMillis, fix.accuracyMeters))
+
             }
         }
     }
@@ -511,7 +512,7 @@ class MainActivity : FragmentActivity() {
 
     private fun updateLocationTracking(enabled: Boolean) {
         if (!enabled) {
-            LocationCache.setEnabled(this, false)
+            LocationCache.setEnabled(false)
             stopService(Intent(this, LocationTrackingService::class.java))
             return
         }
@@ -521,7 +522,7 @@ class MainActivity : FragmentActivity() {
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 10)
             return
         }
-        LocationCache.setEnabled(this, true)
+        LocationCache.setEnabled(true)
         startLocationProtection()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -534,6 +535,7 @@ class MainActivity : FragmentActivity() {
             ContextCompat.startForegroundService(this,
                 Intent(this, LocationTrackingService::class.java).setAction(LocationTrackingService.ACTION_START))
         } catch (error: Exception) {
+            LocationCache.setEnabled(false)
             lifecycleScope.launch { snackbarHostState.showSnackbar("Location protection could not start: ${error.message}") }
         }
     }
@@ -943,7 +945,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         foreground = true
-        if (LocationCache.trackingEnabled.value && hasLocationPermission()) startLocationProtection()
+        if (LocationCache.trackingEnabled.value && !hasLocationPermission()) updateLocationTracking(false)
         checkBiometricAvailability()
         if (recognitionSuppressed || (walkthroughPending && !disguiseEnabled)) return
         val sensorStarted = if (gestureWakeMode) gestureDetector.start() else true
@@ -992,12 +994,25 @@ class MainActivity : FragmentActivity() {
     // ---- Emergency capture -----------------------------------------------------
 
     private fun activateEmergency() {
-        if (recognitionSuppressed || captureState != CaptureState.IDLE || sealingInProgress || mediaSealsPending > 0) return
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            lifecycleScope.launch { snackbarHostState.showSnackbar("Microphone permission denied — cannot record evidence") }
-            requestPermissionsIfNeeded()
-            return
+        if (recognitionSuppressed || captureState == CaptureState.RECORDING) return
+        val available = captureState == CaptureState.IDLE && !sealingInProgress && mediaSealsPending == 0
+        val microphone = ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        val alert = SendEmergencyAlert(dispatch = { id, location ->
+            EmergencySms.send(applicationContext, trustedContacts.toList(), location, id.toString())
+        })
+        emergencyModel.activate(
+            canRecord = available && microphone,
+            send = { id -> alert(id, LocationCache.trackingEnabled.value, hasLocationPermission(), LocationCache.latest.value) },
+            record = ::startEmergencyRecording
+        )
+        if (!available || !microphone) lifecycleScope.launch {
+            val reason = if (!available) "Recorder busy" else "Microphone permission denied"
+            snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(reason))
         }
+    }
+
+    private fun startEmergencyRecording(captureId: Long) {
         stopEvidencePlayback()
         finishGestureWindow(cancelRecognizer = true, resumeContinuous = false)
         restartListeningJob?.cancel()
@@ -1025,7 +1040,6 @@ class MainActivity : FragmentActivity() {
             if (!pendingDir.exists() && !pendingDir.mkdirs()) {
                 throw IOException("Could not create private pending-evidence storage")
             }
-            val captureId = System.currentTimeMillis()
             activeIncidentId = captureId.toString()
             val file = File(pendingDir, "evidence_$captureId.raw.m4a")
             rawFile = file
@@ -1040,12 +1054,8 @@ class MainActivity : FragmentActivity() {
             // The evidence recorder gets the microphone first. Starting the
             // analyzer before MediaRecorder can starve or reject capture on
             // devices that do not support concurrent microphone clients.
-            analyzer.startListening()
-            activeSmsContacts = trustedContacts.toList()
-            runCatching { EmergencySms.send(this, activeSmsContacts, LocationCache.latest.value, captureId.toString()) }
-                .onFailure { error -> lifecycleScope.launch {
-                    snackbarHostState.showSnackbar("Recording started, but SMS failed: ${error.message}")
-                } }
+            runCatching { analyzer.startListening() }
+                .onFailure { threatLabel = "Audio analysis unavailable" }
 
             autoStopJob?.cancel()
             autoStopJob = lifecycleScope.launch {
@@ -1055,11 +1065,10 @@ class MainActivity : FragmentActivity() {
         } catch (e: Exception) {
             runCatching { recorder?.release() }
             recorder = null
-            analyzer.stopAndAnalyze()
+            runCatching { analyzer.stopAndAnalyze() }
             val preservedRaw = rawFile?.takeIf { it.exists() }
             rawFile = null
             activeIncidentId = null
-            activeSmsContacts = emptyList()
             threatLabel = "Recording failed: ${e.message}"
             captureState = CaptureState.IDLE
             lifecycleScope.launch {
@@ -1081,7 +1090,8 @@ class MainActivity : FragmentActivity() {
         autoStopJob?.cancel()
         autoStopJob = null
 
-        val result = analyzer.stopAndAnalyze()
+        val result = runCatching { analyzer.stopAndAnalyze() }
+            .getOrDefault(ThreatAnalyzer.Result("Audio analysis unavailable", 0))
         val recorderStopped = recorder?.runCatching { stop() }?.isSuccess == true
         runCatching { recorder?.release() }
         recorder = null
@@ -1089,8 +1099,6 @@ class MainActivity : FragmentActivity() {
         rawFile = null
         val incidentId = activeIncidentId
         activeIncidentId = null
-        val smsContacts = activeSmsContacts
-        activeSmsContacts = emptyList()
 
         if (!recorderStopped || raw == null || !raw.exists() || raw.length() == 0L) {
             threatLabel = "Recording could not be finalized"
@@ -1129,16 +1137,6 @@ class MainActivity : FragmentActivity() {
 
             threatLabel = result.label
             threatScore = result.score
-            if (incidentId != null) {
-                // Notify original SOS recipients who are still trusted; never send an unfinished-file hash.
-                val currentNumbers = TrustedContacts.load(applicationContext).map { it.number }.toSet()
-                val recipients = smsContacts.filter { it.number in currentNumbers }
-                if (recipients.isNotEmpty()) runCatching {
-                    EmergencySms.sendEvidenceHash(applicationContext, recipients, incidentId, sealed.fileSha256)
-                }.onFailure { error ->
-                    lifecycleScope.launch { snackbarHostState.showSnackbar("Evidence sealed, but hash SMS failed: ${error.message}") }
-                }
-            }
             snackbarHostState.showSnackbar(
                 if (sealed.rawDeleted) {
                     "Evidence sealed and added to the vault ✓"
@@ -1205,14 +1203,13 @@ class MainActivity : FragmentActivity() {
                         fileHash
                     )
                     committed = true
-                    SealResult(entryId, raw.delete(), fileHash)
+                    SealResult(entryId, raw.delete())
                 } catch (failure: Exception) {
                     temporary.delete()
                     if (finalized && !committed) {
                         val lookup = runCatching { db.evidenceDao().entryIdForFile(encrypted.name) }
                         if (lookup.isSuccess && lookup.getOrNull() != null) {
-                            val committedFileHash = Crypto.sha256(encrypted)
-                            return@withLock SealResult(lookup.getOrThrow()!!, raw.delete(), committedFileHash)
+                            return@withLock SealResult(lookup.getOrThrow()!!, raw.delete())
                         }
                         // Delete only when Room positively confirms that the
                         // transaction did not commit. Otherwise leave the final
