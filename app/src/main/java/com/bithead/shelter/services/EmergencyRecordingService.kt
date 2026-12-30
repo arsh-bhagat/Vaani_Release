@@ -38,7 +38,7 @@ internal object Recording {
     val interrupted = MutableStateFlow<List<InterruptedItem>>(emptyList())
 }
 
-/** Only a visible, user-initiated SOS can reserve an incident. No SMS is sent by this service. */
+/** The user starts recording or arms a single screen-off session while visible. */
 class EmergencyRecordingService : Service() {
     companion object {
         private const val CHANNEL = "emergency_audio"
@@ -78,12 +78,41 @@ class EmergencyRecordingService : Service() {
     private var raw: File? = null
     private var owner: Long? = null
 
+    private var monitor: ScreenOffMonitor? = null
+
+    private fun disarm(reason: String? = null) {
+        monitor?.close()
+        monitor = null
+        ScreenOffSession.error.value = reason
+        if (owner == null && state.value.id == null) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private fun arm() {
+        if (monitor != null || owner != null || state.value.id != null) return
+        try {
+            monitor = ScreenOffMonitor(this, NOTIFICATION, ::disarm) { id, policy, fix ->
+                state.value = RecordingState(id, seconds = policy.recordingSeconds, fix = fix)
+                beginRecording(id)
+            }
+            monitor?.start()
+        } catch (_: Exception) {
+            disarm(ScreenOffSession.FAILED)
+        }
+    }
+
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ScreenOffSession.ARM -> { arm(); return START_NOT_STICKY }
+            ScreenOffSession.DISARM -> { disarm(); return START_NOT_STICKY }
+        }
         val id = intent?.getLongExtra(ID, -1L) ?: -1L
         if (id != state.value.id || id <= 0) {
-            if (owner == null) stopSelf(startId)
+            if (owner == null && monitor == null) stopSelf(startId)
             return START_NOT_STICKY
         }
         if (intent?.action == STOP) {
@@ -95,7 +124,14 @@ class EmergencyRecordingService : Service() {
             return START_NOT_STICKY
         }
         if (owner != null) return START_NOT_STICKY
+        beginRecording(id)
+        return START_NOT_STICKY
+    }
+
+    private fun beginRecording(id: Long) {
         owner = id
+        monitor?.close()
+        monitor = null
         try {
             val seconds = state.value.seconds
             ServiceCompat.startForeground(this, NOTIFICATION, notification(id, false),
@@ -135,7 +171,6 @@ class EmergencyRecordingService : Service() {
         } catch (_: Exception) {
             finish(true)
         }
-        return START_NOT_STICKY
     }
 
     private fun notification(id: Long, sealing: Boolean): Notification {
@@ -192,6 +227,7 @@ class EmergencyRecordingService : Service() {
     }
 
     override fun onDestroy() {
+        monitor?.close()
         // Let a bounded in-flight seal finish even if Android destroys the service.
         finish()
         job.complete()

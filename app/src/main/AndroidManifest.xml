@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Runtime Permissions -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -36,7 +38,10 @@
         android:supportsRtl="true">
 
         <service android:name=".services.EmergencyRecordingService"
-            android:exported="false" android:foregroundServiceType="microphone" />
+            android:exported="false" android:foregroundServiceType="microphone|specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-armed screen-off motion detection for personal safety SOS with a stop notification" />
+        </service>
         <service
             android:name=".services.LocationTrackingService"
             android:exported="false"

@@ -60,6 +60,7 @@ import com.bithead.shelter.data.database.Evidence
 import com.bithead.shelter.data.preferences.TrustedContact
 import com.bithead.shelter.data.preferences.TrustedContacts
 import com.bithead.shelter.services.EmergencySms
+import com.bithead.shelter.services.ScreenOffSession
 import com.bithead.shelter.services.LocationCache
 import com.bithead.shelter.services.LocationTrackingService
 import com.bithead.shelter.core.security.Crypto
@@ -110,7 +111,7 @@ class MainActivity : FragmentActivity() {
         private var startupRecoveryComplete = false
 
         private val walkthroughSessionId = java.util.UUID.randomUUID().toString()
-        private val criticalGate = CriticalGestureGate()
+        private val criticalGate = ScreenOffSession.gate
         private const val GESTURE_READY_TIMEOUT_MS = 3_000L
     }
 
@@ -1011,7 +1012,10 @@ class MainActivity : FragmentActivity() {
         pendingGestureEnable = false
         gestureWakeMode = enabled
         criticalGate.reset()
-        if (!enabled) gestureDetector.stop()
+        if (!enabled) {
+            gestureDetector.stop()
+            if (ScreenOffSession.active.value) ScreenOffSession.request(this, false)
+        }
         getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit()
             .putBoolean("gesture_wake_mode", enabled)
             .apply()
@@ -1097,6 +1101,7 @@ class MainActivity : FragmentActivity() {
             }
         )
         if (smsOnly || !available || !microphone) lifecycleScope.launch {
+            if (ScreenOffSession.active.value) ScreenOffSession.request(this@MainActivity, false)
             val reason = if (smsOnly) "Low battery • SMS only" else if (!available) "Recorder busy" else "Microphone permission denied"
             snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(reason))
         }
@@ -1205,6 +1210,7 @@ class MainActivity : FragmentActivity() {
     private fun setWalkthroughActive(active: Boolean) {
         walkthroughActive = active
         if (recognitionSuppressed) {
+            if (ScreenOffSession.active.value) ScreenOffSession.request(this, false)
             criticalGate.reset()
             gestureDetector.stop()
             cancelSafewordSession()

@@ -2,11 +2,20 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 2A.2 — optional screen-off protection
+
+Enable **Motion confirmation**, unlock the vault and select **Settings → Arm screen-off protection** before locking. The notification identifies VAANI even in Notes mode. Use **Stop monitoring** there or in Settings. This session ends on SOS, disabling motion, starting a walkthrough, stopping the service or process death. There is no automatic rearm on reboot. Ordinary background app switching with the phone unlocked does not enable detection.
+
+* Requires Android 12+, wake-up variants of **both** accelerometer and gyroscope, Android on-device speech, microphone permission and notifications. Install the selected speech language first. Hardware availability does not guarantee reliable event delivery or recognition. Unsupported devices retain foreground motion controls.
+* The user starts the foreground service while visible. It requests 50 Hz wake-up sensor streams with up to 250 ms batch latency while locked or noninteractive. Device FIFO support determines actual batching. There is no continuous CPU wake lock. A bounded partial wake lock covers each short speech window. No microphone input is requested by this monitor until a candidate gesture. A speech service can end the window early.
+* A recognized safeword attempts SOS using configured contacts and eligible location, then switches the same service to audio recording. At 10% or below only explicitly enabled two-motion alerts can activate, subject to the 5% pause. **These can send real SMS without voice while locked.** Notification access, SMS permission, carrier coverage, available speech models and battery restrictions can all affect results.
+* Before Play submission, declare and justify the microphone and Android 14+ special-use foreground service types in Play Console. Review SMS permission eligibility separately. Approval is pending. Validate lock, unlock, Doze, notification stop, false positives, unsupported devices, speech failures and battery drain on real phones before relying on this feature.
+
 ## Batch 2A.1 — emergency audio and battery behavior
 
 Start SOS with VAANI visible. The app attempts SMS first. With microphone permission, a foreground service can continue an active audio recording through app switches, rotation or screen lock. Allow notifications for the **Stop and seal** action, or reopen VAANI to stop. Video still stops on pause. Android or the user can terminate the service. It never automatically restarts or resends SMS.
 
-**Motion and voice triggers require VAANI or Notes in the foreground.** Continuous listening is off on new installs. Existing preferences are retained. Enable motion in Settings for gesture-first detection. Keep continuous listening off for this workflow. The app checks battery capacity and Android Battery Saver on motion and SOS. A recording keeps the limit selected at activation.
+By default, motion and voice triggers require VAANI or Notes in the foreground. Continuous listening is off on new installs. Existing preferences are retained. Enable motion in Settings for gesture-first detection. Keep continuous listening off for this workflow. The app checks battery capacity and Android Battery Saver on motion and SOS. A recording keeps the limit selected at activation.
 
 | Battery at trigger | Voice confirmation after motion | New SOS audio | Requested location interval |
 | --- | --- | --- | --- |
@@ -23,7 +32,7 @@ Location sharing is optional. The SMS and audio entry use the same eligible fix 
 
 * Use consenting test contacts. Start recording, lock immediately and after five seconds, then verify playable audio spans the lock. Repeat with rotation, app switching, notification permission denied, notification stop, timeout, incoming calls and process termination. Check for duplicate SMS, vault entries and accidental restarts.
 * Test the 21/20, 11/10 and 6/5 boundaries, Battery Saver, permission changes and motion opt-in. Check Android microphone indicators, SMS counts and location age. Test ordinary walking and bag movements for false alerts. Battery simulation only tests switching logic.
-* Measure real drain unplugged at fixed brightness, network and temperature. Compare equal one-hour foreground runs with motion off, motion only and motion with repeated listening windows. Repeat each three times with identical movement and location settings. Use charge-counter deltas where available and Android battery stats to compare drain per hour. Separately compare identical SOS attempts with and without recording. Measure locked recording separately because motion pauses when locked. The two sensors request 50 Hz each. No measured savings are claimed.
+* Measure real drain unplugged at fixed brightness, network and temperature. Compare equal one-hour foreground runs with motion off, motion only and motion with repeated listening windows. Repeat each three times with identical movement and location settings. Use charge-counter deltas where available and Android battery stats to compare drain per hour. Separately compare identical SOS attempts with and without recording. Measure locked idle, armed screen-off monitoring and locked recording separately. The two sensors request 50 Hz each. No measured savings are claimed.
 
 ## Interrupted captures
 

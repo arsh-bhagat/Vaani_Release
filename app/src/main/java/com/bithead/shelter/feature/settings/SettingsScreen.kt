@@ -29,6 +29,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bithead.shelter.data.preferences.TrustedContact
 import com.bithead.shelter.services.CachedLocation
+import com.bithead.shelter.services.ScreenOffSession
+import com.bithead.shelter.services.Recording
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bithead.shelter.services.ContactAlertStatus
 import com.bithead.shelter.ui.components.*
 import com.bithead.shelter.ui.theme.*
@@ -66,7 +69,7 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
             Heading("Battery protection")
             Caption("At 20% or in Battery Saver, voice checks last 8 seconds and recordings last 2 minutes. At 10% or below, new alerts use SMS only.")
             Caption("Two motion events 5–15 seconds apart send SOS without voice")
-            Caption("Requires motion mode and VAANI open. Accidental movements can send real SMS and your permitted location.")
+            Caption("Requires motion mode. Accidental movements can send real SMS and your permitted location.")
             if (unlocked) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(uiText("Enable two-motion SOS at 10% or less"), Modifier.weight(1f))
@@ -77,6 +80,29 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
                     BrutalSwitch(pauseAtFive, { setOptions(criticalGestures, it) }, label = "Pause motion at 5% or less")
                 }
             } else Button(onClick = unlock) { Text(uiText("Unlock vault")) }
+        } }
+        item(key = "screen_off") { Panel {
+            val armed by ScreenOffSession.active.collectAsStateWithLifecycle()
+            val error by ScreenOffSession.error.collectAsStateWithLifecycle()
+            val recording by Recording.state.collectAsStateWithLifecycle()
+            val unavailable = ScreenOffSession.unavailable(context)
+            Heading("Screen-off protection")
+            Caption("Motion can open the microphone while locked. Your safeword triggers SMS, permitted location and recording. Protection ends after SOS or when stopped.")
+            if (criticalGestures) Caption("Two motion events 5–15 seconds apart send SOS without voice at 10% or less, even while locked.")
+            if (armed) {
+                Caption(if (power.motionAllowed(criticalGestures, pauseAtFive)) "Armed for screen off"
+                    else "Motion paused • manual SOS available")
+                Button(onClick = { ScreenOffSession.request(context, false) }) { Text(uiText("Stop monitoring")) }
+            } else {
+                if (unavailable != null) Caption(unavailable)
+                else if (!gestureWakeMode) Caption("Enable motion confirmation first.")
+                error?.let { Caption(it) }
+                if (unlocked) Button(
+                    enabled = gestureWakeMode && unavailable == null && recording.id == null && tourEnabled,
+                    onClick = { ScreenOffSession.request(context, true) }
+                ) { Text(uiText("Arm screen-off protection")) }
+                else Button(onClick = unlock) { Text(uiText("Unlock vault")) }
+            }
         } }
         item { Heading("ACOUSTIC TRIGGER") }
         item { Panel(color = ShelterSurfaceRaised) {

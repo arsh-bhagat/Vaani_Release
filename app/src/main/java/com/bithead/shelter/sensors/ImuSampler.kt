@@ -7,10 +7,10 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 
 /** Main-thread lifecycle and callbacks. No microphone or storage access. */
-class ImuSampler(context: Context, onGap: () -> Unit, onFrame: (ImuFrame) -> Unit) : SensorEventListener {
+class ImuSampler(context: Context, onGap: () -> Unit, private val wakeUp: Boolean = false, onFrame: (ImuFrame) -> Unit) : SensorEventListener {
     private val manager = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    private val acceleration = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    private val rotation = manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val acceleration = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, wakeUp)
+    private val rotation = manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE, wakeUp)
     private val resampler = ImuResampler(onGap, onFrame)
     private var started = false
     val isAvailable: Boolean get() = acceleration != null && rotation != null
@@ -19,8 +19,9 @@ class ImuSampler(context: Context, onGap: () -> Unit, onFrame: (ImuFrame) -> Uni
         if (started) return true
         if (!isAvailable) return false
         resampler.reset()
-        val a = manager.registerListener(this, acceleration, 20_000, 0)
-        val g = manager.registerListener(this, rotation, 20_000, 0)
+        val latency = if (wakeUp) 250_000 else 0
+        val a = manager.registerListener(this, acceleration, 20_000, latency)
+        val g = manager.registerListener(this, rotation, 20_000, latency)
         started = a && g
         if (!started) manager.unregisterListener(this)
         return started

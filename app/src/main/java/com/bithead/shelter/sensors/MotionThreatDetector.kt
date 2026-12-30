@@ -10,6 +10,7 @@ import java.util.concurrent.Executors
 /** Optional loose-drop ML verification; rules remain the fallback and detect snatches. */
 class MotionThreatDetector(
     context: Context,
+    wakeUp: Boolean = false,
     private val canDetect: () -> Boolean,
     private val onThreatDetected: () -> Unit
 ) : AutoCloseable {
@@ -44,7 +45,7 @@ class MotionThreatDetector(
             }
         }
     }
-    private val sampler = ImuSampler(context, { resetHistory() }) { frame ->
+    private val sampler = ImuSampler(context, { resetHistory() }, wakeUp) { frame ->
         val now = SystemClock.elapsedRealtime()
         val coolingDown = lastNotificationMs?.let { now - it < 5_000L } == true
         if (!started || !canDetect() || coolingDown) {
