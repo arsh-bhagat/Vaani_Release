@@ -35,6 +35,8 @@ import androidx.compose.runtime.*
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import com.bithead.shelter.ai.SpeechPreferences
 import com.bithead.shelter.ai.ListeningPolicy
 import com.bithead.shelter.ai.LanguageCatalog
@@ -295,9 +297,16 @@ class MainActivity : FragmentActivity() {
             Recording.state.collectLatest { status ->
                 if (status.id != null) gestureDetector.stop()
                 else if (foreground && !recognitionSuppressed && gestureWakeMode && motionAllowed) gestureDetector.start()
-                if (status.id == null && status.result != null) {
-                    snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(status.result))
-                    Recording.state.compareAndSet(status, com.bithead.shelter.services.RecordingState())
+            }
+        }
+        // Keep recording feedback pending while the phone is locked or VAANI is hidden.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                Recording.state.collectLatest { status ->
+                    if (status.id == null && status.result != null) {
+                        snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(status.result))
+                        Recording.state.compareAndSet(status, com.bithead.shelter.services.RecordingState())
+                    }
                 }
             }
         }

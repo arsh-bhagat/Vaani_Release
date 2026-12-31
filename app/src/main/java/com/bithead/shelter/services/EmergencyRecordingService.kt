@@ -44,6 +44,8 @@ class EmergencyRecordingService : Service() {
         private const val NOTIFICATION = 702
         private const val STOP = "com.bithead.shelter.STOP_AUDIO"
         private const val ID = "incident"
+        private const val NO_SPACE = "Not enough space for audio. Free up storage before recording."
+        private const val EARLY = "Low storage. Audio stopped early and was saved in the vault."
         private const val FAILURE = "Recording unavailable. Check the vault for interrupted files."
         private val state = Recording.state
 
@@ -72,6 +74,7 @@ class EmergencyRecordingService : Service() {
     private val job = SupervisorJob()
     private val scope = CoroutineScope(job + Dispatchers.Main.immediate)
     private var timer: Job? = null
+    private var storageWatch: Job? = null
     private var raw: File? = null
     private var owner: Long? = null
 
@@ -133,6 +136,11 @@ class EmergencyRecordingService : Service() {
             val seconds = state.value.seconds
             ServiceCompat.startForeground(this, NOTIFICATION, notification(id, false),
                 if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+            val limit = AudioStorage.limit(AudioStorage.available(filesDir))
+            if (limit == 0L) {
+                finish(lowSpace = true)
+                return
+            }
             val dir = File(filesDir, "pending")
             check(dir.isDirectory || dir.mkdirs())
             val file = File(dir, "evidence_$id.raw.m4a")
@@ -143,17 +151,35 @@ class EmergencyRecordingService : Service() {
             session.start(recorder) {
                 setOnErrorListener { source, _, _ -> if (session.owns(source)) finish(true) }
                 setOnInfoListener { source, what, _ ->
-                    if (session.owns(source) && what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finish(nativeStop = true)
+                    if (session.owns(source)) when (what) {
+                        MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED -> finish(nativeStop = true)
+                        MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING -> finish(lowSpace = true)
+                        MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED -> finish(nativeStop = true, lowSpace = true)
+                    }
                 }
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 setOutputFile(file.absolutePath)
+                setMaxFileSize(limit)
                 setMaxDuration(seconds * 1000 + 2000) // Native backstop if the main loop stalls.
                 prepare()
                 start()
             }
             state.update { it.copy(started = true, label = "Audio evidence") }
+            // Another app can use the space after the native file limit was set.
+            storageWatch = scope.launch {
+                while (isActive) {
+                    delay(5_000L)
+                    val low = withContext(Dispatchers.IO) {
+                        AudioStorage.shouldSeal(AudioStorage.available(dir), file.length())
+                    }
+                    if (low && session.owns(recorder)) {
+                        finish(lowSpace = true)
+                        break
+                    }
+                }
+            }
             timer = scope.launch { delay(seconds * 1000L); finish() }
         } catch (_: Exception) {
             finish(true)
@@ -176,20 +202,22 @@ class EmergencyRecordingService : Service() {
         return builder.build()
     }
 
-    private fun finish(error: Boolean = false, nativeStop: Boolean = false) {
+    private fun finish(error: Boolean = false, nativeStop: Boolean = false, lowSpace: Boolean = false) {
         val id = owner ?: return
         val active = state.value
         if (active.id != id || active.sealing) return
         state.value = active.copy(sealing = true)
         timer?.cancel()
+        storageWatch?.cancel()
         val stopped = session.finish()
         val file = raw
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(id, true)) }
         scope.launch {
             val result = runCatching { withContext(Dispatchers.IO) {
-                if (file == null) return@withContext FAILURE
+                if (file == null) return@withContext if (lowSpace) NO_SPACE else FAILURE
                 val saved = !error && file.length() > 0 && runCatching {
-                    check(stopped || (nativeStop && hasReadableMedia(file, file.name)))
+                    check(stopped || nativeStop)
+                    check(hasReadableMedia(file, file.name))
                     EvidenceSealer(applicationContext).sealEvidence(file, active.label, active.score, incidentId = id.toString(), fix = active.fix)
                 }.isSuccess
                 if (file.exists()) sealMutex.withLock {
@@ -200,7 +228,11 @@ class EmergencyRecordingService : Service() {
                         Recording.interrupted.update { list -> list.filterNot { it.name == entry.name } + entry }
                     }
                 }
-                if (saved && !file.exists()) "Evidence sealed and added to the vault ✓" else FAILURE
+                when {
+                    !saved || file.exists() -> FAILURE
+                    lowSpace -> EARLY
+                    else -> "Evidence sealed and added to the vault ✓"
+                }
             } }.getOrDefault(FAILURE)
             owner = null
             raw = null

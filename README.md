@@ -2,6 +2,14 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 5D — Low-storage audio capture
+
+SOS texting runs independently of audio. The recording service budgets 8 MiB of working space and splits the rest between raw audio and its encrypted copy. Below 8.5 MiB available, it skips audio. These are conservative initial values for device testing. No space is physically reserved.
+
+The recorder gets a file-size limit. Every five seconds while running, VAANI also checks whether free space can cover the current recording, headroom and a 256 KiB margin. If space runs low it tries to stop and seal early. A positive duration and an audio track are required before indexing. A failed save follows the interrupted-file recovery path. Rapid storage exhaustion can still prevent encryption. Free space and review interrupted files in the Vault.
+
+The latest recording result waits in memory until the activity resumes. A new session or process death can replace it. Deferred device checks include starting below the threshold, filling storage mid-capture with the screen locked, racing a manual stop with the file limit, verifying playback or recovery and checking that each SOS sends only once.
+
 ## Batch 5C — Emergency SMS feedback
 
 The SOS screen shows the latest attempt time and aggregate counts. Open the unlocked Vault for individual results. Airplane mode triggers a warning. It does not prevent an attempt.
