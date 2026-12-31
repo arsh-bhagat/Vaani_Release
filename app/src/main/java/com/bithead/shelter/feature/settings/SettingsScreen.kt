@@ -3,13 +3,14 @@ package com.bithead.shelter.feature.settings
 import com.bithead.shelter.ui.screens.*
 
 import com.bithead.shelter.ui.localization.uiText
-import com.bithead.shelter.ui.localization.tr
 
 import androidx.compose.material3.Text
 import android.content.Intent
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.*
@@ -45,6 +46,23 @@ internal enum class SettingsPage(val label: String) {
     VAULT("Biometric vault lock"), CAMERA("Camera evidence"), EXIT("Lock and exit"),
     PRIVACY("Privacy policy"), HELP("");
 
+    val icon: ImageVector get() = when (this) {
+        CONTACTS -> Icons.Outlined.People
+        LOCATION -> Icons.Outlined.LocationOn
+        MOTION -> Icons.Outlined.Vibration
+        SAFEWORD -> Icons.Outlined.Mic
+        SCREEN_OFF -> Icons.Outlined.ScreenLockPortrait
+        BATTERY -> Icons.Outlined.BatteryChargingFull
+        ACCESS -> Icons.Outlined.Tune
+        SPEECH -> Icons.Outlined.RecordVoiceOver
+        LANGUAGE -> Icons.Outlined.Language
+        VAULT -> Icons.Outlined.Fingerprint
+        CAMERA -> Icons.Outlined.PhotoCamera
+        EXIT -> Icons.Outlined.Lock
+        PRIVACY -> Icons.Outlined.PrivacyTip
+        HELP -> Icons.Outlined.Info
+    }
+
     @Composable
     fun title() = if (this == HELP) stringResource(R.string.tour_help) else uiText(label)
 }
@@ -67,21 +85,30 @@ internal fun SettingsScreen(
     val menuState = rememberLazyListState()
     if (page == null) {
         LazyColumn(state = menuState, modifier = Modifier.testTag("settings_menu"),
-            contentPadding = PaddingValues(horizontal = SafetySpacing.page)) {
+            contentPadding = PaddingValues(SafetySpacing.page)) {
             items(SettingsPage.entries, key = { it.name }) { destination ->
-                Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) {
-                    select(destination)
-                }.heightIn(min = 60.dp).padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(destination.title(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = GoldPrimary)
+                val endGroup = destination == SettingsPage.LOCATION || destination == SettingsPage.BATTERY ||
+                    destination == SettingsPage.LANGUAGE || destination == SettingsPage.EXIT
+                Surface(color = SurfacePanel) {
+                    DestinationRow(destination.title(), destination.icon) { select(destination) }
                 }
-                HorizontalDivider(color = BorderSubtle)
+                if (endGroup) Spacer(Modifier.height(SafetySpacing.gap))
+                else if (destination != SettingsPage.HELP) HorizontalDivider(color = BorderSubtle)
             }
         }
         return
     }
     val context = LocalContext.current
+    var removal by remember(page, unlocked) { mutableStateOf<TrustedContact?>(null) }
+    if (unlocked) removal?.takeIf { it in trustedContacts }?.let { contact ->
+        RemovalDialog(
+            "Remove trusted contact?",
+            contact.name + "\n" + contact.number + "\n\n" + uiText("This number will no longer receive your SOS texts."),
+            "Remove",
+            dismiss = { removal = null },
+            confirm = { removal = null; onRemoveContact(contact.number) }
+        )
+    }
     var contactName by remember(unlocked) { mutableStateOf("") }
     var contactNumber by remember(unlocked) { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
@@ -111,10 +138,14 @@ internal fun SettingsScreen(
                                 Button(onClick = unlock) { Text(uiText("Unlock vault")) }
                                 return@Panel
                             }
+                            if (trustedContacts.isEmpty()) {
+                                InfoBlock(Icons.Outlined.PersonAdd, "No trusted contacts",
+                                    "Add a number or choose someone from your contacts.")
+                            }
                             trustedContacts.forEach { contact ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) { Text(contact.name); Caption(contact.number) }
-                                    TextButton(onClick = { onRemoveContact(contact.number) }) { Text(uiText("Remove")) }
+                                    TextButton(onClick = { removal = contact }) { Text(uiText("Remove"), color = CrimsonText) }
                                 }
                             }
                             Column(Modifier.fillMaxWidth(),
@@ -122,6 +153,7 @@ internal fun SettingsScreen(
                                 OutlinedTextField(contactName, { contactName = it }, Modifier.fillMaxWidth(),
                                     label = { Text(uiText("Name")) }, singleLine = true)
                                 OutlinedTextField(contactNumber, { contactNumber = it }, Modifier.fillMaxWidth(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                     label = { Text(uiText("Phone number")) }, singleLine = true)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
@@ -134,7 +166,13 @@ internal fun SettingsScreen(
                                     Text(uiText("Allow emergency SMS"))
                                 }
                             }
-                            smsStatuses.forEach { status -> Row { Text(status.name); Caption(": ${tr(status.status)}") } }
+                            if (smsStatuses.isNotEmpty()) SectionLabel("Latest SMS attempt")
+                            smsStatuses.forEach { status ->
+                                Column {
+                                    Text(status.name)
+                                    Caption(status.status)
+                                }
+                            }
                         }
                     }
                     item { Panel {

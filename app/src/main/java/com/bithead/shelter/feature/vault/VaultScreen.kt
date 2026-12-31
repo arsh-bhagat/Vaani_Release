@@ -58,52 +58,107 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
     var pendingDeletion by remember(unlocked) { mutableStateOf<Evidence?>(null) }
     var discard by remember(unlocked) { mutableStateOf<InterruptedItem?>(null) }
     val incidents = remember(evidence) { evidence.groupBy { it.incidentId ?: "legacy-${it.id}" }.entries.toList() }
-    LazyColumn(state = LocalWalkthrough.current?.lists?.get(1) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item(key = "vault") { Panel(Modifier.featureTarget(FeatureHelp.VAULT)) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Lock, null, tint = ShelterSafe); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Heading("Stealth Evidence Vault"); Caption("On-device • AES-256-GCM") }; Badge(if (unlocked) "Unlocked" else "Locked") } } }
-        if (unlocked) items(interruptedItems, key = { it.name }) { entry ->
+    val tour = LocalWalkthrough.current
+    val list = tour?.lists?.get(1) ?: rememberLazyListState()
+    LaunchedEffect(unlocked) {
+        if (!unlocked && tour?.active != true) list.scrollToItem(0)
+    }
+    LazyColumn(
+        state = list,
+        contentPadding = PaddingValues(SafetySpacing.page),
+        verticalArrangement = Arrangement.spacedBy(SafetySpacing.section)
+    ) {
+        item(key = "vault") {
+            Column(Modifier.featureTarget(FeatureHelp.VAULT),
+                verticalArrangement = Arrangement.spacedBy(SafetySpacing.gap)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(uiText("Vault"), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                    if (unlocked) {
+                        TextButton(onClick = lock) {
+                            Icon(Icons.Outlined.Lock, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(uiText("Lock vault"))
+                        }
+                    } else Badge("Locked")
+                }
+                Caption("On-device • AES-256-GCM")
+            }
+        }
+        if (emergency) item {
+            BrutalButton(trigger, Modifier.fillMaxWidth(), tone = BrutalButtonTone.Emergency) {
+                Text(uiText("Stop & seal audio"))
+            }
+        }
+        if (isSealing) item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(uiText("Sealing evidence…"))
+            }
+        }
+        if (!unlocked) item {
             Panel {
-                Heading("Interrupted capture")
-                Text(dateFormat.format(Date(entry.timestamp)) + " · " + entry.name.substringAfterLast('.'))
-                Caption(if (entry.protected) "Encrypted. Recovery checks whether the media can be opened."
-                    else "Unencrypted file. Free storage and retry or delete it.")
-                Row {
-                    Button(onClick = { onInterruptedAction(entry, false) }) { Text(uiText("Recover file")) }
-                    TextButton(onClick = { discard = entry }) { Text(uiText("Delete permanently")) }
+                InfoBlock(Icons.Outlined.Fingerprint, "Your evidence is private",
+                    if (biometric) "Authenticate to view sealed recordings."
+                    else "Set up a device screen lock or biometrics to access the vault.")
+                Action("Unlock vault", Icons.Outlined.LockOpen, unlock, enabled = biometric)
+            }
+        }
+        if (unlocked) items(interruptedItems, key = { "pending-${it.name}" }) { entry ->
+            Panel {
+                InfoBlock(Icons.Outlined.Warning, "Interrupted capture",
+                    if (entry.protected) "Encrypted. Recovery checks whether the media can be opened."
+                    else "Unencrypted file. Free storage and retry or delete it.", warning = true)
+                Caption(dateFormat.format(Date(entry.timestamp)) + " · " + entry.name.substringAfterLast('.'))
+                Action("Recover file", Icons.Outlined.Restore, { onInterruptedAction(entry, false) })
+                TextButton(onClick = { discard = entry }) { Text(uiText("Delete permanently"), color = CrimsonText) }
+            }
+        }
+        if (unlocked) item {
+            Panel {
+                SectionLabel("SOS location")
+                Caption(if (locationTracking) "Location protection on" else "Location protection off")
+                if (locationTracking) {
+                    if (cachedLocation != null) {
+                        Text(String.format(Locale.ROOT, "%.5f°, %.5f°", cachedLocation.latitude, cachedLocation.longitude),
+                            style = MaterialTheme.typography.labelLarge)
+                        Caption("Last fix: ${dateFormat.format(Date(cachedLocation.timestampMillis))}")
+                    } else Caption("No location fix cached yet")
+                }
+                HorizontalDivider(color = BorderMedium)
+                SectionLabel("Latest SMS attempt")
+                if (smsStatuses.isEmpty()) Caption("No SMS delivery receipts yet")
+                smsStatuses.forEach { status ->
+                    Column {
+                        Text(status.name, style = MaterialTheme.typography.titleMedium)
+                        Text(uiText(status.status), color = if (status.status.startsWith("Send failed")) CrimsonText else ShelterBlueSoft)
+                    }
                 }
             }
         }
-        if (unlocked) item { BrutalPanel(header = "01 / Emergency location SMS") {
-            StatusPill(if (locationTracking) "Location protection on" else "Location protection off", tone = StatusTone.Mesh)
-            Text(uiText(cachedLocation?.let { String.format(Locale.ROOT, "%.5f°, %.5f°", it.latitude, it.longitude) }
-                ?: "WAITING FOR LOCATION"), style = MaterialTheme.typography.labelLarge)
-            cachedLocation?.let { Caption("Last fix: ${dateFormat.format(Date(it.timestampMillis))}") }
-            Caption("Emergency SMS includes a maps link when a location is available.")
-            if (smsStatuses.isEmpty()) Caption("No SMS delivery receipts yet")
-            else smsStatuses.forEach { status ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(status.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    StatusPill(status.status, tone = if (status.status.startsWith("Send failed")) StatusTone.Critical else StatusTone.Mesh)
+        item(key = "media") {
+            BoxWithConstraints(Modifier.fillMaxWidth().featureTarget(FeatureHelp.CAMERA)) {
+                if (maxWidth < 340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Action("Capture", Icons.Outlined.PhotoCamera, openCamera)
+                        Action("Import", Icons.Outlined.FileOpen, importMedia, primary = false)
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Action("Capture", Icons.Outlined.PhotoCamera, openCamera, Modifier.weight(1f))
+                        Action("Import", Icons.Outlined.FileOpen, importMedia, Modifier.weight(1f), primary = false)
+                    }
                 }
             }
-        } }
-        item { Action("Blackout display", Icons.Outlined.VisibilityOff, blackout, primary = false) }
-        item(key = "media") { Row(Modifier.fillMaxWidth().featureTarget(FeatureHelp.CAMERA), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Action("Capture", Icons.Outlined.PhotoCamera, openCamera, Modifier.weight(1f))
-            Action("Import", Icons.Outlined.FileOpen, importMedia, Modifier.weight(1f), primary = false)
-        } }
-        if (unlocked) item { Action("Lock vault", Icons.Outlined.Lock, lock, primary = false) }
-        if (emergency) item { Action("Stop & seal vault", Icons.Outlined.Lock, trigger) }
-        if (isSealing) item { Action("Sealing evidence…", Icons.Outlined.Lock, {}, enabled = false) }
-        item { Panel { Heading("Offline first storage"); FeatureHelpLink(FeatureHelp.VAULT); Caption("Sealed recordings stay on this device. Unlock to play or export a chain-of-custody record. No cloud or peer sync is connected.") } }
-        item { Heading("ENCRYPTED EVIDENCE LOG") }
-        if (!unlocked) item { Panel(color = ShelterSurfaceRaised) {
-            Icon(Icons.Outlined.Fingerprint, null, Modifier.size(36.dp), ShelterSafe)
-            Heading("Your evidence is private")
-            Caption(if (biometric) "Authenticate to view sealed recordings." else "Set up a device screen lock or biometrics to access the vault.")
-            Button(onClick = unlock, enabled = biometric, modifier = Modifier.fillMaxWidth()) { Text(uiText("Unlock vault")) }
-        } } else {
-            item { Action("Verify chain integrity", Icons.Outlined.VerifiedUser, verify) }
-            if (evidence.isEmpty()) item { Panel { Heading("No sealed recordings yet"); Caption("Record from Vaani, then stop and seal to create your first entry.") } }
+        }
+        if (unlocked) {
+            item { SectionLabel("ENCRYPTED EVIDENCE LOG") }
+            if (evidence.isEmpty()) item {
+                Panel {
+                    InfoBlock(Icons.Outlined.FolderOpen, "No sealed evidence yet",
+                        "Capture or import media, or stop and seal an SOS recording.")
+                }
+            }
+            item { Action("Verify chain integrity", Icons.Outlined.VerifiedUser, verify, primary = false) }
             items(incidents, key = { it.key }) { incident ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -113,50 +168,52 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
                         }
                         Badge("Hash chained")
                     }
-                    incident.value.forEach { entry -> EvidenceCard(
-                    index = entry.id,
-                    timestamp = dateFormat.format(Date(entry.createdAt)),
-                    threatLabel = entry.threatLabel,
-                    lat = entry.latitude,
-                    lng = entry.longitude,
-                    chainHash = entry.sha256,
-                    previousHash = entry.previousHash,
-                    summary = IncidentSummary.describeForUi(entry, uiLanguage),
-                    mediaType = entry.mediaType,
-                    playback = playback,
-                    onPlayPause = { togglePlayback(entry) },
-                    onStop = stopPlayback,
-                    onSeek = { seekPlayback(entry, it) },
-                    onOpenMedia = { openMedia(entry) },
-                    onExport = { export(entry) },
-                    deletionPending = entry.deletedFileHash != null,
-                    onDelete = { pendingDeletion = entry }
-                    ) }
+                    incident.value.forEach { entry ->
+                        EvidenceCard(
+                            index = entry.id,
+                            timestamp = dateFormat.format(Date(entry.createdAt)),
+                            threatLabel = entry.threatLabel,
+                            lat = entry.latitude,
+                            lng = entry.longitude,
+                            chainHash = entry.sha256,
+                            previousHash = entry.previousHash,
+                            summary = IncidentSummary.describeForUi(entry, uiLanguage),
+                            mediaType = entry.mediaType,
+                            playback = playback,
+                            onPlayPause = { togglePlayback(entry) },
+                            onStop = stopPlayback,
+                            onSeek = { seekPlayback(entry, it) },
+                            onOpenMedia = { openMedia(entry) },
+                            onExport = { export(entry) },
+                            deletionPending = entry.deletedFileHash != null,
+                            onDelete = { pendingDeletion = entry }
+                        )
+                    }
                 }
             }
         }
+        item {
+            Caption("Sealed recordings stay on this device. Unlock to play or export a chain-of-custody record. No cloud or peer sync is connected.")
+            FeatureHelpLink(FeatureHelp.VAULT)
+        }
+        item { Action("Blackout display", Icons.Outlined.VisibilityOff, blackout, primary = false) }
     }
     if (unlocked) discard?.let { entry ->
-        AlertDialog(onDismissRequest = { discard = null },
-            title = { Text(uiText("Delete interrupted capture permanently?")) },
-            confirmButton = {
-                TextButton(onClick = { discard = null; onInterruptedAction(entry, true) }) {
-                    Text(uiText("Delete permanently"))
-                }
-            },
-            dismissButton = { TextButton(onClick = { discard = null }) { Text(uiText("Cancel")) } })
+        RemovalDialog(
+            "Delete interrupted capture permanently?",
+            uiText("This removes the pending file. You will no longer be able to recover it."),
+            "Delete permanently",
+            dismiss = { discard = null },
+            confirm = { discard = null; onInterruptedAction(entry, true) }
+        )
     }
     if (unlocked) pendingDeletion?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { pendingDeletion = null },
-            title = { Text(uiText(if (entry.deletedFileHash == null) "Delete evidence?" else "Retry deletion?")) },
-            text = { Text(uiText("The encrypted ${entry.mediaType.lowercase()} file will be permanently removed from this device. Its hash-only deletion record stays in the chain, so later evidence can still be verified.")) },
-            confirmButton = {
-                TextButton(onClick = { pendingDeletion = null; deleteEvidence(entry) }) {
-                    Text(uiText("Delete permanently"), color = ShelterDanger)
-                }
-            },
-            dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text(uiText("Cancel")) } }
+        RemovalDialog(
+            if (entry.deletedFileHash == null) "Delete evidence?" else "Retry deletion?",
+            uiText("The media file will be permanently deleted. The local record keeps hashes, timestamps, file details and any saved location."),
+            "Delete permanently",
+            dismiss = { pendingDeletion = null },
+            confirm = { pendingDeletion = null; deleteEvidence(entry) }
         )
     }
 }

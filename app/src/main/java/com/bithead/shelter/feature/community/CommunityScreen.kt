@@ -204,7 +204,7 @@ private fun LeafletMap(
                 if (mapError == null) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(12.dp))
-                    Text(uiText("Loading community map…"))
+                    Text(uiText("Loading map…"))
                 } else {
                     Text(uiText(mapError ?: "Map unavailable"))
                     Spacer(Modifier.height(12.dp))
@@ -229,21 +229,52 @@ internal fun CommunityScreen(
 ) {
     var recenter by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
-    LazyColumn(Modifier.fillMaxSize(), state = LocalWalkthrough.current?.lists?.get(2) ?: rememberLazyListState(),
-        contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Panel {
-            Heading("Map")
-        } }
-        item(key = "map") {
-            LeafletMap("All Signals", latitude, longitude, accuracyMeters, locationTimestamp, recenter,
-                Modifier.fillMaxWidth().height(360.dp).featureTarget(FeatureHelp.MAP).neoShadow().brutalBorder())
+    val hasFix = latitude != null && longitude != null
+    val list = LocalWalkthrough.current?.lists?.get(2) ?: rememberLazyListState()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val mapHeight = (maxHeight * 0.55f).coerceIn(240.dp, 460.dp)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(), state = list,
+            contentPadding = PaddingValues(SafetySpacing.page),
+            verticalArrangement = Arrangement.spacedBy(SafetySpacing.gap)
+        ) {
+            item(key = "map") {
+                LeafletMap("All Signals", latitude, longitude, accuracyMeters, locationTimestamp, recenter,
+                    Modifier.fillMaxWidth().height(mapHeight).featureTarget(FeatureHelp.MAP)
+                        .clip(MaterialTheme.shapes.medium).border(1.dp, BorderMedium, MaterialTheme.shapes.medium))
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SafetySpacing.gap)) {
+                    Action("Show my location", Icons.Outlined.MyLocation, refreshLocation, Modifier.weight(1f))
+                    if (hasFix) {
+                        FilledTonalIconButton(onClick = { recenter++ }, modifier = Modifier.size(52.dp),
+                            shape = MaterialTheme.shapes.medium) {
+                            Icon(Icons.Outlined.CenterFocusStrong, uiText("Recenter"))
+                        }
+                    }
+                }
+                if (hasFix && locationTimestamp != null) {
+                    val locale = java.util.Locale.forLanguageTag(LocalUiLanguage.current)
+                    val fmt = java.text.DateFormat.getDateTimeInstance(
+                        java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, locale)
+                    Spacer(Modifier.height(8.dp))
+                    Caption("Last fix: ${fmt.format(java.util.Date(locationTimestamp))}")
+                }
+            }
+            item {
+                Surface(shape = MaterialTheme.shapes.medium, color = SurfacePanel) {
+                    Column {
+                        DestinationRow(uiText("Find nearby care"), Icons.Outlined.LocalHospital) {
+                            openLink(context, "geo:0,0?q=nearby+hospital")
+                        }
+                        HorizontalDivider(color = BorderMedium)
+                        DestinationRow(uiText("Nearby police stations"), Icons.Outlined.LocalPolice) {
+                            openLink(context, "geo:0,0?q=nearby+police+station")
+                        }
+                    }
+                }
+            }
         }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = refreshLocation) { Text(uiText("Show my location")) }
-            if (latitude != null && longitude != null)
-                OutlinedButton(onClick = { recenter++ }) { Text(uiText("Recenter")) }
-        } }
-        item { Action("Find nearby care", Icons.Outlined.NearMe,
-            { openLink(context, "geo:0,0?q=nearby+hospital") }, primary = false) }
     }
 }

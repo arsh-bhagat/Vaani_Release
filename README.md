@@ -2,6 +2,15 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 4B — Vault, Map, Support and Settings
+
+* Vault shows unlock, active capture and interrupted recovery before the evidence log. Deletion removes the media while retaining the local record and any recorded location. Capture and import remain available while the vault is locked.
+* Map positioning still requires an explicit request. The time below the map is the last map fix. Nearby searches open the phone’s map app. SOS location sharing is separate.
+* Support puts India’s emergency dialer shortcut first. Phone links open the dialer for user confirmation. They do not start VAANI alerts.
+* Settings retains individual pages. Removing a trusted contact requires confirmation and affects future alerts.
+
+For the deferred device review, check vault relocking, interrupted files, contact removal cancellation, map retry without connectivity and all four screens at large font sizes. Use synthetic data and avoid placing real calls.
+
 ## Motion and settings update
 
 Open Settings and select a heading. Use Back to return to the list. Choose Motion confirmation to enable gesture detection, Safeword to unlock and edit or practice a phrase, and Screen-off protection to arm a supported phone. The SOS screen shows microphone status without a continuous listening switch.
