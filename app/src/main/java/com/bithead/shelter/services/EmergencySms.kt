@@ -8,6 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.telephony.SmsMessage
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
@@ -23,29 +27,56 @@ import java.util.UUID
 
 data class ContactAlertStatus(val name: String, val number: String, val status: String)
 
+internal data class SmsAttempt(
+    val id: String? = null,
+    val startedAt: Long = 0L,
+    val recipients: List<ContactAlertStatus> = emptyList()
+)
+
 object EmergencySms {
     private const val PREFS = "vaani_sms_status"
     // Receipt updates belong to the same attempt. Even identical SMS-only attempts
     // must be distinguishable when a screen resumes after the phone was locked.
-    private val batch = MutableStateFlow<String?>(null)
-    internal val currentBatch = batch.asStateFlow()
-    val statuses = MutableStateFlow<List<ContactAlertStatus>>(emptyList())
+    private val attempt = MutableStateFlow(SmsAttempt())
+    internal val latest = attempt.asStateFlow()
+    private const val TIMEOUT_MS = 90_000L
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+    private var timeout: Runnable? = null
+    private var startedAt = 0L
 
+    @Synchronized
     fun restore(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        batch.value = prefs.getString("batch_id", null)
+        val id = prefs.getString("batch_id", null) ?: return
+        startedAt = prefs.getLong("started_at", 0L)
         val stored = prefs.getString("entries", "[]")
-        statuses.value = runCatching {
-            JSONArray(stored).let { array ->
-                (0 until array.length()).map { index ->
-                    array.getJSONObject(index).let {
-                        ContactAlertStatus(it.getString("name"), it.getString("number"), it.getString("status"))
-                    }
+        val values = runCatching {
+            val array = JSONArray(stored)
+            List(array.length()) { index ->
+                val row = array.getJSONObject(index)
+                // Older versions marked any successful delivery callback as delivered.
+                val state = if (row.has("outcome")) {
+                    SmsOutcome.entries.firstOrNull { it.name == row.getString("outcome") } ?: SmsOutcome.UNKNOWN
+                } else when (val legacy = SmsOutcome.fromText(row.getString("status"))) {
+                    SmsOutcome.DELIVERED -> SmsOutcome.SENT
+                    else -> legacy
                 }
+                ContactAlertStatus(row.getString("name"), row.getString("number"), state.text)
             }
         }.getOrDefault(emptyList())
+        publish(context, id, values)
     }
 
+    // Handler delays pause during deep sleep. Check the original deadline on return.
+    @Synchronized
+    internal fun resume(context: Context) {
+        val id = attempt.value.id ?: return
+        if (attempt.value.recipients.any { it.outcome == SmsOutcome.SENDING }) {
+            publish(context, id, attempt.value.recipients)
+        }
+    }
+
+    @Synchronized
     fun send(context: Context, contacts: List<TrustedContact>, location: CachedLocation?, incidentId: String) {
         require(incidentId.matches(Regex("[0-9]{1,20}"))) { "Invalid incident ID" }
         val body = buildString {
@@ -59,72 +90,105 @@ object EmergencySms {
             }
             append("\nIncident: $incidentId")
         }
-        dispatch(context, contacts, body, "SOS")
+        dispatch(context, contacts, body)
     }
 
-    private fun dispatch(context: Context, contacts: List<TrustedContact>, body: String, label: String) {
-        val batchId = UUID.randomUUID().toString()
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("batch_id", batchId).apply()
-        batch.value = batchId
-        if (contacts.isEmpty()) {
-            persist(context, emptyList())
+    private fun dispatch(context: Context, contacts: List<TrustedContact>, body: String) {
+        val id = UUID.randomUUID().toString()
+        startedAt = System.currentTimeMillis()
+        val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+        val subscription = runCatching { SubscriptionManager.getDefaultSmsSubscriptionId() }
+            .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        val initial = when {
+            !permission -> SmsOutcome.DENIED
+            subscription == SubscriptionManager.INVALID_SUBSCRIPTION_ID -> SmsOutcome.NO_SIM
+            else -> SmsOutcome.SENDING
+        }
+        publish(context, id, contacts.map { ContactAlertStatus(it.name, it.number, initial.text) })
+        if (contacts.isEmpty() || initial != SmsOutcome.SENDING) return
+
+        val manager = runCatching {
+            if (Build.VERSION.SDK_INT >= 31) {
+                context.getSystemService(SmsManager::class.java).createForSubscriptionId(subscription)
+            } else {
+                @Suppress("DEPRECATION")
+                SmsManager.getSmsManagerForSubscriptionId(subscription)
+            }
+        }.getOrNull()
+        if (manager == null || runCatching { manager.divideMessage(body).size }.getOrNull() != 1) {
+            publish(context, id, attempt.value.recipients.map { it.copy(status = SmsOutcome.FAILED.text) })
             return
         }
-        val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
-        val subscription = SubscriptionManager.getDefaultSmsSubscriptionId()
-        val ready = permission && subscription != SubscriptionManager.INVALID_SUBSCRIPTION_ID
-        val initial = contacts.map {
-            ContactAlertStatus(it.name, it.number, when {
-                !permission -> "SMS permission missing"
-                !ready -> "No default SMS SIM"
-                else -> "Sending $label"
-            })
-        }
-        persist(context, initial)
-        if (!ready) return
 
-        val manager = if (android.os.Build.VERSION.SDK_INT >= 31) {
-            context.getSystemService(SmsManager::class.java).createForSubscriptionId(subscription)
-        } else {
-            @Suppress("DEPRECATION")
-            SmsManager.getSmsManagerForSubscriptionId(subscription)
-        }
         contacts.forEachIndexed { index, contact ->
             try {
-                val parts = manager.divideMessage(body)
-                // The SOS fits a single SMS.
-                require(parts.size == 1) { "Emergency message is too long for one SMS" }
-                val request = (System.currentTimeMillis() % 100_000L).toInt() + index * 2
-                val sent = PendingIntent.getBroadcast(context, request,
-                    Intent(context, SmsStatusReceiver::class.java)
-                        .setAction(SmsStatusReceiver.ACTION_SENT)
-                        .setData(Uri.parse("vaani-sms://$batchId/$index/sent"))
-                        .putExtra("number", contact.number).putExtra("batch_id", batchId).putExtra("label", label),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                val delivered = PendingIntent.getBroadcast(context, request + 1,
-                    Intent(context, SmsStatusReceiver::class.java)
-                        .setAction(SmsStatusReceiver.ACTION_DELIVERED)
-                        .setData(Uri.parse("vaani-sms://$batchId/$index/delivered"))
-                        .putExtra("number", contact.number).putExtra("batch_id", batchId).putExtra("label", label),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val sent = callback(context, id, index, false)
+                val delivered = callback(context, id, index, true)
                 manager.sendTextMessage(contact.number, null, body, sent, delivered)
-            } catch (error: Exception) {
-                update(context, contact.number, "Send failed: $label (${error.message ?: "SMS unavailable"})", batchId)
+            } catch (_: SecurityException) {
+                update(context, index, SmsOutcome.DENIED, id)
+            } catch (_: Exception) {
+                update(context, index, SmsOutcome.FAILED, id)
             }
         }
     }
 
-    fun update(context: Context, number: String, status: String, batchId: String) {
-        // Ignore receipts for an older incident.
-        if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("batch_id", null) != batchId) return
-        persist(context, statuses.value.map { if (it.number == number) it.copy(status = status) else it })
+    private fun callback(context: Context, id: String, index: Int, report: Boolean): PendingIntent {
+        val kind = if (report) "delivered" else "sent"
+        val intent = Intent(context, SmsStatusReceiver::class.java)
+            .setAction(if (report) SmsStatusReceiver.ACTION_DELIVERED else SmsStatusReceiver.ACTION_SENT)
+            .setData(Uri.parse("vaani-sms://$id/$index/$kind"))
+        // Telephony must attach the report PDU. Keep destination, action and identity
+        // explicit and never take a phone number or batch identifier from fill-in extras.
+        val flags = when {
+            !report -> PendingIntent.FLAG_IMMUTABLE
+            Build.VERSION.SDK_INT >= 31 -> PendingIntent.FLAG_MUTABLE
+            else -> 0
+        }
+        return PendingIntent.getBroadcast(context, index, intent, flags)
     }
 
-    private fun persist(context: Context, values: List<ContactAlertStatus>) {
-        statuses.value = values
+    @Synchronized
+    internal fun update(context: Context, index: Int, event: SmsOutcome, id: String) {
+        if (attempt.value.id == null) restore(context)
+        if (attempt.value.id != id) return
+        val current = attempt.value.recipients
+        val contact = current.getOrNull(index) ?: return
+        val next = contact.outcome.advance(event)
+        if (next == contact.outcome) return
+        val updated = current.toMutableList()
+        updated[index] = contact.copy(status = next.text)
+        publish(context, id, updated)
+    }
+
+    // One preference edit keeps the attempt ID, its original deadline and its rows together.
+    private fun publish(context: Context, id: String, values: List<ContactAlertStatus>) {
+        timeout?.let { handler.removeCallbacks(it) }
+        timeout = null
+        val age = System.currentTimeMillis() - startedAt
+        val pending = values.any { it.outcome == SmsOutcome.SENDING }
+        val rows = if (pending && age !in 0L until TIMEOUT_MS) expire(values) else values
         val array = JSONArray()
-        values.forEach { array.put(JSONObject().put("name", it.name).put("number", it.number).put("status", it.status)) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("entries", array.toString()).apply()
+        rows.forEach {
+            array.put(JSONObject().put("name", it.name).put("number", it.number).put("outcome", it.outcome.name))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("batch_id", id).putLong("started_at", startedAt).putString("entries", array.toString()).apply()
+        attempt.value = SmsAttempt(id, startedAt, rows)
+        if (pending && age in 0L until TIMEOUT_MS) {
+            val app = context.applicationContext
+            val task = Runnable {
+                synchronized(this) {
+                    if (attempt.value.id == id) publish(app, id, expire(attempt.value.recipients))
+                }
+            }
+            timeout = task
+            handler.postDelayed(task, TIMEOUT_MS - age)
+        }
+    }
+
+    private fun expire(rows: List<ContactAlertStatus>) = rows.map {
+        if (it.outcome == SmsOutcome.SENDING) it.copy(status = SmsOutcome.UNKNOWN.text) else it
     }
 }
 
@@ -135,15 +199,28 @@ class SmsStatusReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        val number = intent.getStringExtra("number") ?: return
-        val batchId = intent.getStringExtra("batch_id") ?: return
-        val label = intent.getStringExtra("label") ?: "SMS"
-        EmergencySms.restore(context)
-        val status = when (intent.action) {
-            ACTION_SENT -> if (resultCode == Activity.RESULT_OK) "$label: Sent" else "Send failed ($resultCode): $label"
-            ACTION_DELIVERED -> if (resultCode == Activity.RESULT_OK) "$label: Delivered" else "$label: Sent; delivery unconfirmed"
+        val uri = intent.data ?: return
+        if (uri.scheme != "vaani-sms" || uri.pathSegments.size != 2) return
+        val id = uri.host ?: return
+        val index = uri.pathSegments[0].toIntOrNull() ?: return
+        val event = when (intent.action) {
+            ACTION_SENT -> when (resultCode) {
+                Activity.RESULT_OK -> SmsOutcome.SENT
+                SmsManager.RESULT_ERROR_RADIO_OFF -> SmsOutcome.RADIO_OFF
+                SmsManager.RESULT_ERROR_NO_SERVICE -> SmsOutcome.NO_SERVICE
+                else -> SmsOutcome.FAILED
+            }
+            ACTION_DELIVERED -> deliveryReport(intent) ?: return
             else -> return
         }
-        EmergencySms.update(context, number, status, batchId)
+        EmergencySms.update(context, index, event, id)
+    }
+
+    private fun deliveryReport(intent: Intent): SmsOutcome? {
+        if (resultCode != Activity.RESULT_OK || intent.getStringExtra("format") != "3gpp") return null
+        val bytes = intent.getByteArrayExtra("pdu") ?: return null
+        val report = runCatching { SmsMessage.createFromPdu(bytes, "3gpp") }.getOrNull() ?: return null
+        if (!report.isStatusReportMessage) return null
+        return SmsOutcome.fromReport(report.status)
     }
 }

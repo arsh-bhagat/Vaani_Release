@@ -33,6 +33,7 @@ import com.bithead.shelter.ai.IncidentSummary
 import com.bithead.shelter.data.database.Evidence
 import com.bithead.shelter.services.CachedLocation
 import com.bithead.shelter.services.ContactAlertStatus
+import com.bithead.shelter.services.outcome
 import com.bithead.shelter.ui.components.*
 import com.bithead.shelter.ui.components.EvidencePlaybackState
 import com.bithead.shelter.ui.components.EvidenceMediaPreviewState
@@ -130,7 +131,7 @@ internal fun VaultScreen(emergency: Boolean, isSealing: Boolean, evidence: List<
                 smsStatuses.forEach { status ->
                     Column {
                         Text(status.name, style = MaterialTheme.typography.titleMedium)
-                        Text(uiText(status.status), color = if (status.status.startsWith("Send failed")) CrimsonText else ShelterBlueSoft)
+                        Text(uiText(status.status), color = if (status.outcome.failed) CrimsonText else ShelterBlueSoft)
                     }
                 }
             }

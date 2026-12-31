@@ -103,7 +103,7 @@ fun VaaniApp(
     mediaBusy: Boolean = false,
     replaySetup: () -> Unit = {}, setupName: String = "",
     mapBusy: Boolean = false, mapFailed: Boolean = false,
-    smsBatch: String? = null,
+    smsBatch: String? = null, smsTime: Long = 0L,
     alertMessage: String? = null,
     speechStatus: String = "Voice support has not been checked",
     onUseSuggestedSafeword: (String) -> Unit = {},
@@ -337,7 +337,7 @@ fun VaaniApp(
                     { selectPage(null); tab = 4 }, onAudioAccess, decoyDelay,
                     { if (it == 0) decoyCall = true else decoyDelay = it },
                     trustedContacts.size, { showCamera = true }, activeIncidentId,
-                    locationTracking, smsStatuses
+                    locationTracking, smsStatuses, smsTime
                 )
                 1 -> VaultScreen(isEmergency, isSealing, evidence, vaultUnlocked, biometricAvailable,
                     onTrigger, onUnlockVault, onVerifyChain, playbackState, onPlaybackToggle, onPlaybackStop,

@@ -2,6 +2,16 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 5C — Emergency SMS feedback
+
+The SOS screen shows the latest attempt time and aggregate counts. Open the unlocked Vault for individual results. Airplane mode triggers a warning. It does not prevent an attempt.
+
+If Android gives no send result within 90 seconds, VAANI shows “Send unconfirmed” on the next active update. A late result can still update that attempt. VAANI never automatically retries. A manual retry may send a duplicate and incur another charge.
+
+“Sent” means delivery is unconfirmed. Only a supported 3GPP delivery report with TP-Status 0 confirms delivery. Some carriers and devices provide no usable receipt. Delivery does not establish that anyone read the message or is responding. Older unverified delivery labels are treated as sent.
+
+Deferred checks include permission denial, no default SIM, radio off, no service, mixed outcomes, missing or delayed results across sleep and restart, and callbacks arriving after a newer SOS. Use consenting test contacts.
+
 ## Batch 5B — First launch and map access
 
 New installations open the welcome screen. Continue as a guest, leave the preferred name empty, type one or use Google. The next pages explain permissions, trusted contacts, phrase practice, motion and current access. Granting a permission during setup does not start a location session or camera. Finish offers a skippable seven-step tour. Open SOS leaves setup immediately. An incomplete step is retained for next launch. Existing installations can open Settings → Help & onboarding → Open setup. Replay walkthrough starts just the tour.

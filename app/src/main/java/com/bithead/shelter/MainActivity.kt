@@ -304,8 +304,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             com.bithead.shelter.ui.localization.ProvideUiLanguage { ShelterTheme {
                 val evidenceList by db.evidenceDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
-                val smsBatch by EmergencySms.currentBatch.collectAsStateWithLifecycle()
-                val smsStatuses by EmergencySms.statuses.collectAsStateWithLifecycle()
+                val smsAttempt by EmergencySms.latest.collectAsStateWithLifecycle()
+                val smsStatuses = smsAttempt.recipients
                 val cachedLocation by LocationCache.latest.collectAsStateWithLifecycle()
                 val locationTracking by LocationCache.trackingEnabled.collectAsStateWithLifecycle()
                 val recording by Recording.state.collectAsStateWithLifecycle()
@@ -394,7 +394,7 @@ class MainActivity : FragmentActivity() {
                     onDeleteEvidence = { deleteEvidence(it) },
                     trustedContacts = trustedContacts,
                     smsStatuses = smsStatuses,
-                    smsBatch = smsBatch,
+                    smsBatch = smsAttempt.id, smsTime = smsAttempt.startedAt,
                     locationTracking = locationTracking,
                     cachedLocation = cachedLocation,
                     onAddContact = { name, number -> addTrustedContact(name, number) },
@@ -1120,6 +1120,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        EmergencySms.resume(this)
         foreground = true
         if (!hasLocationPermission()) {
             communityLocationJob?.cancel()

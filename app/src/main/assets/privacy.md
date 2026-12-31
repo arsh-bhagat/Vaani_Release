@@ -16,7 +16,7 @@ Choosing Preview Google photo requests that image from Google over HTTPS, reveal
 
 Names and phone numbers you enter or select are saved in private app storage. With SMS permission, a manual SOS or enabled automatic trigger attempts a text to each trusted number without another prompt. This includes an enabled two-motion alert at low battery without speech confirmation. Accidental alerts and carrier charges are possible.
 
-The carrier processes the destination and message. Recipients can see your sending number, a request to call, incident ID and, if available, a dated Google Maps link with coordinates. Opening it gives the map provider those coordinates. SMS is not end-to-end encrypted. Your phone may retain sent messages. VAANI keeps the latest batch of names, numbers and send results until replaced or app data is cleared, even if you remove a contact.
+The carrier processes the destination and message. Recipients can see your sending number, a request to call, incident ID and, if available, a dated Google Maps link with coordinates. Opening it gives the map provider those coordinates. SMS is not end-to-end encrypted. Your phone may retain sent messages. VAANI keeps the time, contact names, numbers and results of the latest SMS attempt until replaced or app data is cleared, even if you remove a contact.
 
 ## Location and motion
 

@@ -1,7 +1,11 @@
 package com.bithead.shelter.feature.emergency
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.telephony.SubscriptionManager
 import androidx.compose.foundation.layout.*
@@ -38,7 +42,7 @@ internal fun EmergencyScreen(
     listeningActive: Boolean, gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onTrigger: () -> Unit, contacts: () -> Unit, settings: () -> Unit, allowMic: () -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
     trustedContactCount: Int, openCamera: () -> Unit, activeIncidentId: String?,
-    locationTracking: Boolean, statuses: List<ContactAlertStatus>
+    locationTracking: Boolean, statuses: List<ContactAlertStatus>, smsTime: Long
 ) {
     val context = LocalContext.current
     val armed by ScreenOffSession.active.collectAsStateWithLifecycle()
@@ -47,11 +51,20 @@ internal fun EmergencyScreen(
     var audio by remember { mutableStateOf(false) }
     var sms by remember { mutableStateOf(false) }
     var sim by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(Unit) {
+    fun airplaneMode() = Settings.Global.getInt(context.contentResolver,
+        Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+    var airplane by remember { mutableStateOf(airplaneMode()) }
+    LifecycleResumeEffect(context) {
+        airplane = airplaneMode()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { airplane = airplaneMode() }
+        }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED)
         audio = granted(Manifest.permission.RECORD_AUDIO)
         sms = granted(Manifest.permission.SEND_SMS)
         sim = SubscriptionManager.getDefaultSmsSubscriptionId() != SubscriptionManager.INVALID_SUBSCRIPTION_ID
-        onPauseOrDispose { }
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
     }
     val canText = trustedContactCount > 0 && sms && sim
     val canRecord = audio && !power.smsOnly && !isSealing && !mediaBusy
@@ -109,7 +122,9 @@ internal fun EmergencyScreen(
                                 !audio -> "Microphone permission denied"
                                 else -> "Recorder busy"
                             })
-                            if (canText) Caption("Delivery depends on your SIM and signal.")
+                            if (canText && airplane) {
+                                Text(uiText("Airplane mode is on. SMS may fail."), color = CrimsonText)
+                            } else if (canText) Caption("Delivery depends on your SIM and signal.")
                             if (!canText) {
                                 TextButton(onClick = contacts) { Text(uiText("Trusted contacts")) }
                             }
@@ -125,11 +140,26 @@ internal fun EmergencyScreen(
                         }
                     }
                 }
-                if (alertMessage != null || statuses.isNotEmpty()) {
-                    val result = alertMessage ?: summarizeAlerts(statuses).message
+                if (smsTime > 0 || alertMessage != null || statuses.isNotEmpty()) {
+                    val summary = summarizeAlerts(statuses)
+                    val result = alertMessage ?: summary.message
+                    val warning = result != summary.message || summary == AlertSummary.FAILED ||
+                        summary == AlertSummary.PARTIAL || summary == AlertSummary.UNKNOWN || summary == AlertSummary.UNAVAILABLE
                     Text(uiText("Latest SMS attempt") + " · " + uiText(result),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = ShelterBlueSoft)
-                    if (statuses.isNotEmpty() && result == summarizeAlerts(statuses).message) DeliveryCounts(statuses)
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = if (warning) CrimsonText else ShelterBlueSoft)
+                    if (smsTime > 0) {
+                        val locale = java.util.Locale.forLanguageTag(com.bithead.shelter.ui.localization.LocalUiLanguage.current)
+                        val time = remember(smsTime, locale) {
+                            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,
+                                java.text.DateFormat.SHORT, locale).format(java.util.Date(smsTime))
+                        }
+                        Caption(time)
+                    }
+                    if (statuses.isNotEmpty() && result == summary.message) DeliveryCounts(statuses)
+                    if (warning || summary == AlertSummary.SENT) {
+                        Caption("If you need help now, try another way to reach someone.")
+                    }
                 }
             }
         }
@@ -195,6 +225,7 @@ private fun DeliveryCounts(statuses: List<ContactAlertStatus>) {
         AlertSummary.DELIVERED -> "Delivered"
         AlertSummary.SENT -> "Sent"
         AlertSummary.PENDING -> "Pending"
+        AlertSummary.UNKNOWN -> "Unconfirmed"
         else -> "Failed"
     }))
     Text(parts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium)
