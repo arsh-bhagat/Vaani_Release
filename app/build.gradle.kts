@@ -1,36 +1,36 @@
-import java.net.URL
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+import java.net.URI
 import java.security.MessageDigest
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
 }
 
 android {
     namespace = "com.bithead.shelter"
     compileSdk = 36
-
-
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "com.bithead.shelter"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = providers.gradleProperty("vaaniVersionCode").orElse("1").get().toInt()
+            .also { require(it in 1..2100000000) }
+        versionName = providers.gradleProperty("vaaniVersionName").orElse("0.1").get()
+            .also { require(it.isNotBlank()) }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("vaani-debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-    }
+    // Use the Android plugin's local debug key. Upload signing runs outside Gradle.
     buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
-        release { isMinifyEnabled = false }
+        debug { applicationIdSuffix = ".debug" }
+        release {
+            isDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = null
+        }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -42,7 +42,32 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", file("schemas").absolutePath)
+}
+
+// Lock the actual resolved application classpaths including transitive dependencies.
+val lockedClasspaths = listOf(
+    "releaseRuntimeClasspath", "releaseCompileClasspath",
+    "debugRuntimeClasspath", "debugCompileClasspath"
+)
+configurations.matching { it.name in lockedClasspaths }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
+}
+dependencyLocking { lockMode.set(LockMode.STRICT) }
+
+tasks.register("resolveAppLocks") {
+    group = "verification"
+    doLast {
+        lockedClasspaths.forEach { name ->
+            val graph = configurations.getByName(name).incoming.resolutionResult
+            graph.allDependencies.filterIsInstance<UnresolvedDependencyResult>().forEach { throw it.failure }
+        }
+    }
+}
+
 dependencies {
+    ksp("androidx.room:room-compiler:2.6.1")
     implementation("com.alphacephei:vosk-android:0.3.75")
     debugImplementation("androidx.credentials:credentials:1.3.0")
     debugImplementation("androidx.credentials:credentials-play-services-auth:1.3.0")
@@ -110,7 +135,7 @@ val bundleEnglishVoice by tasks.registering {
             voiceCache.parentFile.mkdirs()
             val temp = File.createTempFile("vosk", ".zip", voiceCache.parentFile)
             try {
-                URL("https://alphacephei.com/vosk/models/$englishArchive").openConnection().apply {
+                URI("https://alphacephei.com/vosk/models/$englishArchive").toURL().openConnection().apply {
                     connectTimeout = 15000
                     readTimeout = 60000
                 }.getInputStream().use { input -> temp.outputStream().use { input.copyTo(it) } }

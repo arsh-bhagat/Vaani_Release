@@ -2,6 +2,33 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 3A — release engineering
+
+* Room 2.6.1 now generates the database and DAO with KSP. Keep the schema history in `app/schemas`. The version 3 identity matches the previously checked-in implementation. Existing databases still follow the 1 → 2 → 3 path. The new instrumented migration checks use synthetic rows and media bytes, and still need device execution.
+* The Gradle wrapper and distribution are pinned to 8.11.1. Google Maven and Maven Central supply app dependencies. The resolved debug and release compile/runtime graphs are locked in `app/gradle.lockfile`. To intentionally update them, run `./gradlew :app:resolveAppLocks --write-locks` and review the diff. This locks versions, not every artifact byte.
+* The Android checks workflow runs on pull requests to main or manual dispatch. It has read-only repository access and no upload credentials. It builds debug and unsigned release variants, compiles device tests, runs unit tests, lint and UI checks, then inspects the bundle and schema history. It never publishes an app.
+* Release builds disable cleartext traffic and backups and exclude app data from Android 12+ device transfer. Keep any needed evidence before changing devices. The file provider exposes only the cache folder for explicit custody exports.
+
+### Prepare a Play upload
+
+Use a clean reviewed checkout. Confirm the final application ID before first publication. Build an **unsigned** bundle first. Choose a unique increasing version code for every Play upload. The following version values are examples.
+
+```sh
+./gradlew --no-daemon :app:resolveAppLocks :app:bundleRelease -PvaaniVersionCode=2 -PvaaniVersionName=0.2
+python3 scripts/inspect-play.py
+```
+
+Sign locally with a dedicated upload key stored outside this checkout. Use the SHA-256 fingerprint of the **upload certificate** from a trusted record, such as Play Console → App integrity. For a first upload, securely record the new certificate fingerprint and back up the key before enrollment. Do not use the APK test key. The app signing key managed by Play is separate.
+
+```sh
+export VAANI_UPLOAD_STORE="$HOME/private/vaani-upload.p12"
+export VAANI_UPLOAD_ALIAS="vaani-upload"
+export VAANI_UPLOAD_SHA256="replace-with-trusted-upload-certificate-sha256"
+java scripts/SignUpload.java
+```
+
+The JDK 21 tool prompts for the keystore password. For a noninteractive signing host provide `VAANI_STORE_PASSWORD` using a secret manager. Set `VAANI_KEY_PASSWORD` only for a separate key password. Keep passwords out of shell history, source control and Gradle. Run the signer after closing build processes and clear the environment afterward. It checks certificate validity and fingerprint, rejects previously signed inputs and verifies each payload entry. The signed file is `app/build/outputs/bundle/release/vaani-upload.aab`. Move it to secure storage before signing another build. Enroll in Play App Signing and verify the installed app through the internal track before rollout.
+
 ## Batch 2B — Play build preparation
 
 The release targets API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. It uses rule-based drop and snatch detection. Optional TensorFlow scoring, simulated waveforms, Notes launcher, community hazard examples and nearby exchange are absent from the live release. Google profile setup and Bluetooth exchange sources are retained only for development. **Lock and exit** locks the vault and sends the app to the background. It does not stop recording, location sharing or armed screen-off monitoring.
@@ -87,12 +114,7 @@ python3 scripts/check-walkthrough.py
 node scripts/check-map.cjs
 ```
 
-Release bundles are unsigned until production signing is configured. For local device tests create an untracked development key if needed.
-
-```sh
-keytool -genkeypair -keystore app/vaani-debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
-./gradlew :app:connectedDebugAndroidTest
-```
+Debug builds use Android’s standard local debug key and an isolated `.debug` application ID. The CI runner creates its own temporary debug key. With a dedicated test device connected, run `./gradlew :app:connectedDebugAndroidTest`.
 
 The app retains the prototype application ID. Use a dedicated device or profile without original evidence. Do not uninstall an existing copy containing recordings. Only use consenting test contacts. Real carrier charges can apply.
 

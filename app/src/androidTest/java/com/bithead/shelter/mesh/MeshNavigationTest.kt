@@ -20,42 +20,31 @@ class MeshNavigationTest {
 
     // Lint 8.5.2 misidentifies this constructor result as Unit; Kotlin compiles it as WalkthroughScope.
     @SuppressLint("RememberReturnType")
-    @Test fun localizedMeshPaneReturnsToMapAndYieldsToWalkthroughWithoutStartingRadio() {
+    @Test fun mapRequiresExplicitLocationActionInEveryLanguage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("shelter_prefs", 0)
         val original = prefs.getString("ui_language", null)
         UiLanguage.initialize(context)
         UiLanguage.select("en")
-        var tour: WalkthroughScope? = null
+        var locationRequests = 0
         try {
             compose.setContent {
                 ProvideUiLanguage { ShelterTheme {
                     val lists = List(5) { rememberLazyListState() }
                     val scope = remember<WalkthroughScope> { WalkthroughScope(lists) }
-                    SideEffect { tour = scope }
                     CompositionLocalProvider(LocalWalkthrough provides scope) {
-                        CommunityScreen(null, null, null, null, {}, {})
+                        CommunityScreen(null, null, null, null) { locationRequests++ }
                     }
                 } }
             }
-            val cases = listOf(
-                Triple("en", "Real-time mesh", "Back to community map"),
-                Triple("hi", "लाइव मेश", "समुदाय के नक्शे पर लौटें"),
-                Triple("mr", "थेट मेश", "समुदायाच्या नकाशावर परत जा"),
-            )
-            cases.forEach { (code, entry, back) ->
+            val cases = listOf("en" to "Show my location", "hi" to "मेरा स्थान दिखाएँ", "mr" to "माझे स्थान दाखवा")
+            cases.forEachIndexed { index, (code, label) ->
                 compose.runOnIdle { UiLanguage.select(code) }
-                compose.onNodeWithText(entry).performClick()
-                compose.onNodeWithText(back).assertIsDisplayed().performClick()
-                compose.onNodeWithText(entry).assertIsDisplayed()
+                compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+                compose.runOnIdle { assertTrue(locationRequests == index) }
+                compose.onNodeWithText(label).performClick()
+                compose.runOnIdle { assertTrue(locationRequests == index + 1) }
             }
-            compose.onNodeWithText("थेट मेश").performClick()
-            compose.runOnIdle { requireNotNull(tour).active = true }
-            compose.onNodeWithText("समुदायाच्या नकाशावर परत जा").assertDoesNotExist()
-            compose.onNodeWithText("थेट मेश").assertDoesNotExist()
-            compose.waitUntil(5_000L) { tour?.targets?.containsKey(FeatureHelp.MAP) == true }
-            compose.runOnIdle { assertTrue(requireNotNull(tour).targets.containsKey(FeatureHelp.MAP)) }
-            // Start nearby mesh is deliberately never tapped, so this checks UI integration only.
         } finally {
             prefs.edit().apply {
                 if (original == null) remove("ui_language") else putString("ui_language", original)

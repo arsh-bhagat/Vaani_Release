@@ -1,5 +1,6 @@
 """Inspect matched release outputs after :app:bundleRelease. No device or external packages needed."""
 from pathlib import Path
+from hashlib import sha256
 from struct import unpack_from
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -18,6 +19,17 @@ forbidden = {"android.permission." + key for key in (
 )}
 if target < 36 or permissions & forbidden:
     raise SystemExit(f"Review target {target} and restricted declarations {permissions & forbidden}")
+application = root.find("application")
+if (application.get(android + "allowBackup") != "false" or
+        application.get(android + "usesCleartextTraffic") != "false" or
+        application.get(android + "debuggable", "false") != "false" or
+        application.get(android + "dataExtractionRules") != "@xml/data_extraction_rules"):
+    raise SystemExit("Release application security settings changed")
+if root.get("package") != "com.bithead.shelter":
+    raise SystemExit("Unexpected release application ID")
+paths = ElementTree.parse(build.parent / "src/main/res/xml/file_paths.xml").getroot()
+if len(paths) != 1 or paths[0].tag != "cache-path" or paths[0].get("path") != "exports/":
+    raise SystemExit("FileProvider may expose more than custody exports")
 print(f"Target API {target}. Permissions:", *sorted(permissions), sep="\n")
 
 
@@ -47,6 +59,12 @@ with ZipFile(bundle) as archive:
     libs = [name for name in archive.namelist() if name.endswith(".so")]
     if not libs or "base/assets/vosk-model-small-en-us-0.15.zip" not in archive.namelist():
         raise SystemExit("Expected native libraries and bundled English model")
+    model = sha256()
+    with archive.open("base/assets/vosk-model-small-en-us-0.15.zip") as stream:
+        for chunk in iter(lambda: stream.read(65536), b""):
+            model.update(chunk)
+    if model.hexdigest() != "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498":
+        raise SystemExit("Bundled English model checksum mismatch")
     for name in sorted(libs):
         inspect_elf(name, archive.read(name))
     print(f"Inspected {len(libs)} native libraries.")

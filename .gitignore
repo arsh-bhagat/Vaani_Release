@@ -54,3 +54,16 @@ Thumbs.db
 /motion-output/
 /.venv-motion/
 __pycache__/
+
+# Local upload signing credentials
+*.p12
+*.pfx
+*.pkcs12
+*.key
+*.pem
+*.pass
+.env
+.env.*
+key.properties
+keystore.properties
+signing.properties
