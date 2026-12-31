@@ -13,6 +13,7 @@ import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
 import com.bithead.shelter.data.preferences.TrustedContact
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -24,10 +25,16 @@ data class ContactAlertStatus(val name: String, val number: String, val status: 
 
 object EmergencySms {
     private const val PREFS = "vaani_sms_status"
+    // Receipt updates belong to the same attempt. Even identical SMS-only attempts
+    // must be distinguishable when a screen resumes after the phone was locked.
+    private val batch = MutableStateFlow<String?>(null)
+    internal val currentBatch = batch.asStateFlow()
     val statuses = MutableStateFlow<List<ContactAlertStatus>>(emptyList())
 
     fun restore(context: Context) {
-        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("entries", "[]")
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        batch.value = prefs.getString("batch_id", null)
+        val stored = prefs.getString("entries", "[]")
         statuses.value = runCatching {
             JSONArray(stored).let { array ->
                 (0 until array.length()).map { index ->
@@ -58,6 +65,7 @@ object EmergencySms {
     private fun dispatch(context: Context, contacts: List<TrustedContact>, body: String, label: String) {
         val batchId = UUID.randomUUID().toString()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("batch_id", batchId).apply()
+        batch.value = batchId
         if (contacts.isEmpty()) {
             persist(context, emptyList())
             return

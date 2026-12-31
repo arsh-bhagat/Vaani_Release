@@ -1,6 +1,7 @@
 package com.bithead.shelter.feature.settings
 
 import com.bithead.shelter.ui.screens.*
+import com.bithead.shelter.feature.education.SafetyGuides
 
 import com.bithead.shelter.ui.localization.uiText
 
@@ -44,7 +45,7 @@ internal enum class SettingsPage(val label: String) {
     SAFEWORD("Safeword"), SCREEN_OFF("Screen-off protection"), BATTERY("Battery protection"),
     ACCESS("Feature access"), SPEECH("Speech language"), LANGUAGE("Interface language"),
     VAULT("Biometric vault lock"), CAMERA("Camera evidence"), EXIT("Lock and exit"),
-    PRIVACY("Privacy policy"), HELP("");
+    GUIDES("Safety guides"), PRIVACY("Privacy policy"), HELP("");
 
     val icon: ImageVector get() = when (this) {
         CONTACTS -> Icons.Outlined.People
@@ -59,6 +60,7 @@ internal enum class SettingsPage(val label: String) {
         VAULT -> Icons.Outlined.Fingerprint
         CAMERA -> Icons.Outlined.PhotoCamera
         EXIT -> Icons.Outlined.Lock
+        GUIDES -> Icons.Outlined.MenuBook
         PRIVACY -> Icons.Outlined.PrivacyTip
         HELP -> Icons.Outlined.Info
     }
@@ -117,6 +119,10 @@ internal fun SettingsScreen(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.tour_back), tint = GoldPrimary)
             }
             Text(page.title(), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        }
+        if (page == SettingsPage.GUIDES) {
+            SafetyGuides()
+            return@Column
         }
         if (page == SettingsPage.PRIVACY) {
             PrivacyPolicy()
@@ -304,7 +310,7 @@ internal fun SettingsScreen(
                         if (!tourEnabled) Caption(stringResource(R.string.tour_wait))
                     } }
                 }
-                SettingsPage.PRIVACY -> Unit
+                SettingsPage.GUIDES, SettingsPage.PRIVACY -> Unit
             }
         }
     }

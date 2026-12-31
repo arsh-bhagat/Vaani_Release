@@ -294,6 +294,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             com.bithead.shelter.ui.localization.ProvideUiLanguage { ShelterTheme {
                 val evidenceList by db.evidenceDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+                val smsBatch by EmergencySms.currentBatch.collectAsStateWithLifecycle()
                 val smsStatuses by EmergencySms.statuses.collectAsStateWithLifecycle()
                 val cachedLocation by LocationCache.latest.collectAsStateWithLifecycle()
                 val locationTracking by LocationCache.trackingEnabled.collectAsStateWithLifecycle()
@@ -350,6 +351,7 @@ class MainActivity : FragmentActivity() {
                     onDeleteEvidence = { deleteEvidence(it) },
                     trustedContacts = trustedContacts,
                     smsStatuses = smsStatuses,
+                    smsBatch = smsBatch,
                     locationTracking = locationTracking,
                     cachedLocation = cachedLocation,
                     onAddContact = { name, number -> addTrustedContact(name, number) },

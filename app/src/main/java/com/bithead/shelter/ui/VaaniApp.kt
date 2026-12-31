@@ -101,6 +101,7 @@ fun VaaniApp(
     onInterruptedAction: (InterruptedItem, Boolean) -> Unit = { _, _ -> },
     onInterruptedCapture: (java.io.File) -> Unit = {},
     mediaBusy: Boolean = false,
+    smsBatch: String? = null,
     alertMessage: String? = null,
     speechStatus: String = "Voice support has not been checked",
     onUseSuggestedSafeword: (String) -> Unit = {},
@@ -116,6 +117,19 @@ fun VaaniApp(
     val selectPage: (SettingsPage?) -> Unit = { page ->
         if (page != null) listStates[4].requestScrollToItem(0)
         settingsPage = page
+    }
+    var observedBatch by rememberSaveable { mutableStateOf(smsBatch) }
+    LaunchedEffect(smsBatch, isEmergency, tab, settingsPage) {
+        val newAttempt = smsBatch != null && smsBatch != observedBatch
+        observedBatch = smsBatch
+        if (tab == 4 && settingsPage == SettingsPage.GUIDES && (newAttempt || isEmergency)) {
+            // Return to the SOS controls without overriding a deliberate blackout.
+            decoyDelay = 0
+            decoyCall = false
+            listStates[0].requestScrollToItem(0)
+            settingsPage = null
+            tab = 0
+        }
     }
     val tour = remember { WalkthroughScope(listStates) }
     var tourIndex by rememberSaveable(key = "tour_index_$walkthroughSessionId") { mutableIntStateOf(-2) }

@@ -2,6 +2,18 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 5A — Offline safety guides
+
+**Settings → Safety guides** opens three short lessons with practical examples in English, Hindi and Marathi. Readers can expand a topic, think through a situation and reveal an explanation. Content is bundled with the app. The reading screen needs no account, permissions, network or emergency data.
+
+A new SMS attempt or active emergency recording takes priority over reading. The app returns to the top of SOS and cancels a pending decoy call. A deliberate blackout remains in place. The UI uses the existing SMS batch identifier to distinguish new attempts from late delivery callbacks, including when the text outcomes are identical.
+
+### Deferred device review
+
+* Read offline with large text and TalkBack. Check all three languages, rotation, Back navigation and quick exit.
+* With synthetic contacts and a fake sender, trigger an alert during reading and repeat with audio unavailable. Confirm the SOS panel is visible, a later receipt does not reopen it and deliberate blackout remains dark. Repeat after locking and unlocking.
+* Advertising remains disabled. Before considering a test banner on the reading screen, validate emergency access, review SDK data collection and consent, update Play declarations and confirm a failed network request cannot block SOS. Keep emergency, vault, contacts, location, support and quick-exit controls ad-free.
+
 ## Batch 4B — Vault, Map, Support and Settings
 
 * Vault shows unlock, active capture and interrupted recovery before the evidence log. Deletion removes the media while retaining the local record and any recorded location. Capture and import remain available while the vault is locked.
