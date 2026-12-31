@@ -27,15 +27,11 @@ enum class FeatureHelp(@StringRes val title: Int, @StringRes val description: In
 data class WalkthroughStep(val feature: FeatureHelp, val tab: Int, val itemKey: String)
 
 val walkthroughSteps = listOf(
-    WalkthroughStep(FeatureHelp.NAVIGATION, 0, "alert"),
-    WalkthroughStep(FeatureHelp.SAFEWORD, 0, "safeword"),
     WalkthroughStep(FeatureHelp.ALERT, 0, "alert"),
-    WalkthroughStep(FeatureHelp.CONTACTS, 4, "contacts"),
+    WalkthroughStep(FeatureHelp.SAFEWORD, 0, "safeword"),
     WalkthroughStep(FeatureHelp.VAULT, 1, "vault"),
-    WalkthroughStep(FeatureHelp.CAMERA, 1, "media"),
     WalkthroughStep(FeatureHelp.MAP, 2, "map"),
     WalkthroughStep(FeatureHelp.SUPPORT, 3, "support"),
-    WalkthroughStep(FeatureHelp.DECOY, 0, "decoy"),
-    WalkthroughStep(FeatureHelp.QUICK_EXIT, 4, "quick_exit"),
-    WalkthroughStep(FeatureHelp.REPLAY, 4, "help")
+    WalkthroughStep(FeatureHelp.NAVIGATION, 4, "settings"),
+    WalkthroughStep(FeatureHelp.QUICK_EXIT, 0, "alert")
 )

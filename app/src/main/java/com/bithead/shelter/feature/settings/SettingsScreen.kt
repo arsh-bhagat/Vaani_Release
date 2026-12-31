@@ -82,7 +82,7 @@ internal fun SettingsScreen(
     cachedLocation: CachedLocation?, onAddContact: (String, String) -> Unit, onRemoveContact: (String) -> Unit,
     onPickContact: () -> Unit, onLocationTrackingChange: (Boolean) -> Unit,
     onRequestSmsPermission: () -> Unit, onImportMedia: () -> Unit, onCaptureMedia: () -> Unit,
-    replay: () -> Unit, featureHelp: () -> Unit, tourEnabled: Boolean, speechStatus: String,
+    replaySetup: () -> Unit, replay: () -> Unit, featureHelp: () -> Unit, tourEnabled: Boolean, speechStatus: String,
     onUseSuggestedSafeword: (String) -> Unit, onRefreshSpeech: () -> Unit, onDownloadSpeech: () -> Unit, onPractice: () -> Unit) {
     val menuState = rememberLazyListState()
     if (page == null) {
@@ -297,7 +297,7 @@ internal fun SettingsScreen(
                     item { Panel { FeatureHelpLink(FeatureHelp.CAMERA); Caption("Capture private photos or silent videos up to 60 seconds, then seal them in the encrypted vault."); Action("Open private camera", Icons.Outlined.PhotoCamera, onCaptureMedia); Action("Import image or video", Icons.Outlined.FileOpen, onImportMedia, primary = false) } }
                 }
                 SettingsPage.EXIT -> {
-                    item(key = "quick_exit") { Panel(Modifier.featureTarget(FeatureHelp.QUICK_EXIT)) {
+                    item(key = "quick_exit") { Panel {
                         FeatureHelpLink(FeatureHelp.QUICK_EXIT)
                         Caption("Locks private details and leaves VAANI. Active recording and armed services continue.")
                         Action("Lock and exit", Icons.Outlined.Lock, quickExit, primary = false)
@@ -305,6 +305,7 @@ internal fun SettingsScreen(
                 }
                 SettingsPage.HELP -> {
                     item(key = "help") { Panel(Modifier.featureTarget(FeatureHelp.REPLAY)) {
+                        OutlinedButton(onClick = replaySetup, enabled = tourEnabled) { Text(uiText("Open setup")) }
                         Button(onClick = replay, enabled = tourEnabled) { Text(stringResource(R.string.tour_replay)) }
                         TextButton(onClick = featureHelp) { Text(stringResource(R.string.tour_feature_help)) }
                         if (!tourEnabled) Caption(stringResource(R.string.tour_wait))

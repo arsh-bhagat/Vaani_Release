@@ -225,11 +225,13 @@ internal fun CommunityScreen(
     longitude: Double?,
     accuracyMeters: Float?,
     locationTimestamp: Long?,
+    busy: Boolean = false, failed: Boolean = false,
     refreshLocation: () -> Unit
 ) {
     var recenter by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
-    val hasFix = latitude != null && longitude != null
+    val access = rememberMapAccess()
+    val hasFix = access.granted && access.enabled && latitude != null && longitude != null
     val list = LocalWalkthrough.current?.lists?.get(2) ?: rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val mapHeight = (maxHeight * 0.55f).coerceIn(240.dp, 460.dp)
@@ -238,15 +240,20 @@ internal fun CommunityScreen(
             contentPadding = PaddingValues(SafetySpacing.page),
             verticalArrangement = Arrangement.spacedBy(SafetySpacing.gap)
         ) {
+            item {
+                MapStatus(access, busy, failed, refreshLocation)
+            }
             item(key = "map") {
-                LeafletMap("All Signals", latitude, longitude, accuracyMeters, locationTimestamp, recenter,
+                LeafletMap("All Signals", latitude.takeIf { hasFix }, longitude.takeIf { hasFix },
+                    accuracyMeters.takeIf { hasFix }, locationTimestamp.takeIf { hasFix }, recenter,
                     Modifier.fillMaxWidth().height(mapHeight).featureTarget(FeatureHelp.MAP)
                         .clip(MaterialTheme.shapes.medium).border(1.dp, BorderMedium, MaterialTheme.shapes.medium))
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(SafetySpacing.gap)) {
-                    Action("Show my location", Icons.Outlined.MyLocation, refreshLocation, Modifier.weight(1f))
+                    Action("Show my location", Icons.Outlined.MyLocation, refreshLocation, Modifier.weight(1f),
+                        enabled = !busy && (!access.granted || access.enabled))
                     if (hasFix) {
                         FilledTonalIconButton(onClick = { recenter++ }, modifier = Modifier.size(52.dp),
                             shape = MaterialTheme.shapes.medium) {

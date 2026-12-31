@@ -69,6 +69,8 @@ import com.bithead.shelter.services.LocationCache
 import com.bithead.shelter.services.LocationTrackingService
 import com.bithead.shelter.core.security.Crypto
 import com.bithead.shelter.core.permissions.FeatureAccess
+import com.bithead.shelter.data.preferences.SetupProgress
+import com.bithead.shelter.feature.setup.SetupScreen
 import com.bithead.shelter.core.permissions.AccessDisclosure
 import com.bithead.shelter.sensors.MotionThreatDetector
 import com.bithead.shelter.ui.VaaniApp
@@ -209,12 +211,17 @@ class MainActivity : FragmentActivity() {
     private var mediaPreviewState by mutableStateOf(EvidenceMediaPreviewState())
     private var foreground by mutableStateOf(false)
     private lateinit var walkthroughPreferences: WalkthroughPreferences
+    private lateinit var setup: SetupProgress
+    private var settingUp by mutableStateOf(false)
+    private var setupBypassed = false
+    private var mapBusy by mutableStateOf(false)
+    private var mapFailed by mutableStateOf(false)
     private var walkthroughPending by mutableStateOf(true)
     private var walkthroughActive = false
     private var permissionsPending by mutableStateOf(false)
 
     private val practice = com.bithead.shelter.services.speech.SafewordPractice()
-    private val recognitionSuppressed: Boolean get() = walkthroughActive || practice.visible
+    private val recognitionSuppressed: Boolean get() = settingUp || walkthroughActive || practice.visible
     private var safewordWindowJob: Job? = null
     private var gestureRecognitionRestartJob: Job? = null
     private var safewordActivationJob: Job? = null
@@ -243,7 +250,10 @@ class MainActivity : FragmentActivity() {
         com.bithead.shelter.ui.localization.UiLanguage.initialize(applicationContext)
         SpeechPreferences.initialize(applicationContext)
         walkthroughPreferences = WalkthroughPreferences(this)
-        walkthroughPending = walkthroughPreferences.shouldOffer
+        setup = SetupProgress(this, walkthroughPreferences.shouldOffer)
+        setupBypassed = savedInstanceState?.getBoolean("setup_bypassed") == true
+        settingUp = !setupBypassed && setup.stage < SetupProgress.DONE && Recording.state.value.id == null
+        walkthroughPending = !settingUp && !setupBypassed && walkthroughPreferences.shouldOffer
         walkthroughActive = savedInstanceState?.getString("walkthrough_session") == walkthroughSessionId &&
             savedInstanceState?.getBoolean("walkthrough_active") == true
         enableEdgeToEdge()
@@ -301,7 +311,40 @@ class MainActivity : FragmentActivity() {
                 val recording by Recording.state.collectAsStateWithLifecycle()
                 val pending by interrupted.collectAsStateWithLifecycle()
                 val stopIncident = recording.id?.takeUnless { recording.sealing }
-                VaaniApp(
+                if (settingUp && recording.id == null) SetupScreen(
+                    activity = this@MainActivity, progress = setup, snackbar = snackbarHostState,
+                    request = { disclosure = it }, unlocked = vaultUnlocked, unlock = ::unlockVault,
+                    contacts = trustedContacts.size, add = ::addTrustedContact,
+                    edit = { if (vaultUnlocked) showSafewordDialog = true }, practice = ::openPractice,
+                    customPhrase = getSharedPreferences("shelter_prefs", MODE_PRIVATE).contains("user_safeword"),
+                    motion = gestureWakeMode, changeMotion = ::updateGestureWakeMode, smsOnly = power.smsOnly,
+                    finish = { completed ->
+                        vaultUnlocked = false
+                        setupBypassed = !completed
+                        if (completed) {
+                            walkthroughPreferences.offerAgain()
+                            setup.stage = SetupProgress.DONE
+                        }
+                        settingUp = false
+                        walkthroughPending = completed
+                        setWalkthroughActive(completed)
+                    }
+                ) else VaaniApp(
+                    setupName = setup.name.trim(),
+                    replaySetup = {
+                        if (ScreenOffSession.active.value) {
+                            lifecycleScope.launch { snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr("Stop monitoring before setup.")) }
+                        } else if (recording.id == null && !startupBusy) {
+                            stopEvidencePlayback()
+                            closeMediaPreview()
+                            vaultUnlocked = false
+                            setupBypassed = false
+                            if (setup.stage == SetupProgress.DONE) setup.stage = 0
+                            settingUp = true
+                            setWalkthroughActive(false)
+                        }
+                    },
+                    mapBusy = mapBusy, mapFailed = mapFailed,
                     power = power, criticalGestures = criticalGestures, pauseAtFive = pauseAtFive,
                     onBatteryOptions = ::setBatteryOptions,
                     recordingSeconds = recording.seconds, recordingStarted = recording.started,
@@ -375,13 +418,24 @@ class MainActivity : FragmentActivity() {
                     gestureWindowOpening = gestureWindowOpening,
                     gestureWindowSecondsRemaining = gestureWindowSecondsRemaining,
                     onGestureWakeModeChange = { updateGestureWakeMode(it) },
-                    onRefreshMapLocation = { disclosure = FeatureAccess.MAP }
+                    onRefreshMapLocation = {
+                        val access = FeatureAccess.MAP
+                        val blocked = !granted(access) &&
+                            getSharedPreferences("vaani_setup", MODE_PRIVATE).getBoolean("location_requested", false) &&
+                            access.permissions.none { shouldShowRequestPermissionRationale(it) }
+                        if (blocked) startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:$packageName")))
+                        else disclosure = access
+                    }
                 )
                 disclosure?.let { access ->
                     AccessDisclosure(access, ::dismissAccess) {
                         disclosure = null
                         if (granted(access)) completeAccess(access, true)
                         else {
+                            if (access == FeatureAccess.MAP || access == FeatureAccess.SETUP_LOCATION) {
+                                getSharedPreferences("vaani_setup", MODE_PRIVATE).edit().putBoolean("location_requested", true).apply()
+                            }
                             permissionsPending = true
                             ActivityCompat.requestPermissions(this, access.permissions.toList().toTypedArray(), access.code)
                         }
@@ -459,7 +513,7 @@ class MainActivity : FragmentActivity() {
             FeatureAccess.TRACK -> if (foreground) updateLocationTracking(true) else pendingTrackingEnable = true
             FeatureAccess.MAP -> refreshCommunityLocation()
             FeatureAccess.SMS -> lifecycleScope.launch { snackbarHostState.showSnackbar("SMS alerts are ready") }
-            FeatureAccess.NOTIFY -> Unit
+            FeatureAccess.NOTIFY, FeatureAccess.SETUP_LOCATION, FeatureAccess.CAMERA -> Unit
         }
     }
 
@@ -565,13 +619,21 @@ class MainActivity : FragmentActivity() {
 
     private fun refreshCommunityLocation() {
         communityLocationJob?.cancel()
+        mapBusy = true
+        mapFailed = false
         communityLocationJob = lifecycleScope.launch {
-            getLocation()?.let { fix ->
+            try {
+                val fix = getLocation()
+                if (fix == null) {
+                    mapFailed = true
+                    return@launch
+                }
                 communityLat = fix.latitude
                 communityLng = fix.longitude
                 communityAccuracy = fix.accuracyMeters
                 communityLocationTime = fix.timestampMillis
-
+            } finally {
+                if (kotlinx.coroutines.currentCoroutineContext()[Job]?.isActive == true) mapBusy = false
             }
         }
     }
@@ -667,7 +729,7 @@ class MainActivity : FragmentActivity() {
     private fun openPractice() {
         if (!vaultUnlocked) return
         refreshPower()
-        if (!foreground || recognitionSuppressed || power.smsOnly || ScreenOffSession.active.value ||
+        if (!foreground || walkthroughActive || practice.visible || power.smsOnly || ScreenOffSession.active.value ||
             captureState != CaptureState.IDLE || safewordActivationPending || gestureWindowPending) return
         ScreenOffSession.practicing = true
         practice.open()
@@ -1039,7 +1101,7 @@ class MainActivity : FragmentActivity() {
             disclosure = FeatureAccess.AUDIO
             return
         }
-        if (enabled && motionAllowed && foreground && !gestureDetector.start()) {
+        if (enabled && motionAllowed && foreground && !settingUp && !gestureDetector.start()) {
             lifecycleScope.launch { snackbarHostState.showSnackbar(gestureDetector.unavailableReason) }
             return
         }
@@ -1059,6 +1121,15 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         foreground = true
+        if (!hasLocationPermission()) {
+            communityLocationJob?.cancel()
+            communityLat = null
+            communityLng = null
+            communityAccuracy = null
+            communityLocationTime = 0L
+            mapBusy = false
+            mapFailed = false
+        }
         if (pendingTrackingEnable) {
             pendingTrackingEnable = false
             updateLocationTracking(true)
@@ -1233,6 +1304,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("setup_bypassed", setupBypassed)
         outState.putString("walkthrough_session", walkthroughSessionId)
         outState.putBoolean("walkthrough_active", walkthroughActive)
         super.onSaveInstanceState(outState)

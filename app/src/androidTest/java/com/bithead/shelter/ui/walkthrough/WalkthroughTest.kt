@@ -65,13 +65,13 @@ class WalkthroughTest {
     @Test fun firstUseShowsTourWithoutAccountSetup() {
         launchApp()
         compose.onNodeWithText("Sign in with Google").assertDoesNotExist()
-        compose.onNodeWithText("Start walkthrough").assertIsDisplayed()
+        compose.onNodeWithText("Start quick tour").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, actions) }
     }
 
     @Test fun firstUseTourAndReplayNeverInvokeFeatureActions() {
         launchApp()
-        compose.onNodeWithText("Start walkthrough").performClick()
+        compose.onNodeWithText("Start quick tour").performClick()
         compose.runOnIdle { assertTrue(suppressed) }
         walkthroughSteps.forEachIndexed { index, step ->
             compose.waitForIdle()
@@ -96,7 +96,7 @@ class WalkthroughTest {
         openSetting("Help & onboarding")
         compose.onNodeWithTag("settings_list").performScrollToNode(hasText("Replay walkthrough"))
         compose.onNodeWithText("Replay walkthrough").performClick()
-        compose.onNodeWithText("Start walkthrough").performClick()
+        compose.onNodeWithText("Start quick tour").performClick()
         compose.onNodeWithText("Skip tour").performClick()
         compose.onNodeWithText("Replay walkthrough").assertIsDisplayed()
         compose.runOnIdle { assertFalse(suppressed); assertEquals(0, actions) }
@@ -104,7 +104,7 @@ class WalkthroughTest {
 
     @Test fun notNowDismissesOfferAndHelpRemainsAvailable() {
         launchApp()
-        compose.onNodeWithText("Not now").performClick()
+        compose.onNodeWithText("Maybe later").performClick()
         compose.runOnIdle { assertFalse(offered); assertFalse(suppressed) }
         openSetting("Help & onboarding")
         compose.onNodeWithTag("settings_list").performScrollToNode(hasText("Feature help"))
@@ -112,21 +112,21 @@ class WalkthroughTest {
         compose.onNodeWithText("Learn about a feature").assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("Replay walkthrough").performClick()
-        compose.onNodeWithText("Start walkthrough").assertIsDisplayed()
+        compose.onNodeWithText("Start quick tour").assertIsDisplayed()
         compose.runOnIdle { assertTrue(suppressed); assertEquals(0, actions) }
     }
 
     @Test fun backgroundEligibilityHidesAndResumesTheSameStep() {
         launchApp()
-        compose.onNodeWithText("Start walkthrough").performClick()
+        compose.onNodeWithText("Start quick tour").performClick()
         compose.onNodeWithText("Next").performClick()
-        compose.onNodeWithText("Step 2 of 11").assertIsDisplayed()
+        compose.onNodeWithText("Step 2 of 7").assertIsDisplayed()
         compose.runOnIdle { eligible = false }
         compose.onNodeWithTag("walkthrough_overlay").assertDoesNotExist()
         compose.runOnIdle { assertTrue(suppressed); eligible = true }
-        compose.onNodeWithText("Step 2 of 11").assertIsDisplayed()
+        compose.onNodeWithText("Step 2 of 7").assertIsDisplayed()
         compose.onNodeWithText("Back").performClick()
-        compose.onNodeWithText("Step 1 of 11").assertIsDisplayed()
+        compose.onNodeWithText("Step 1 of 7").assertIsDisplayed()
         compose.onNodeWithText("Skip tour").performClick()
         compose.runOnIdle { assertFalse(suppressed); assertEquals(0, actions) }
     }

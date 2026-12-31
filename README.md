@@ -2,6 +2,16 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 5B — First launch and map access
+
+New installations open the welcome screen. Continue as a guest, leave the preferred name empty, type one or use Google. The next pages explain permissions, trusted contacts, phrase practice, motion and current access. Granting a permission during setup does not start a location session or camera. Finish offers a skippable seven-step tour. Open SOS leaves setup immediately. An incomplete step is retained for next launch. Existing installations can open Settings → Help & onboarding → Open setup. Replay walkthrough starts just the tour.
+
+Google sign-in uses Android Credential Manager and the existing public web client ID in app/src/main/res/values/account.xml. Register the Android application ID and SHA-1 for each actual signing certificate in the same Google Cloud project. For Google Play use the Play app signing certificate. A sideloaded APK needs its own certificate registration. Verify the consent screen and test account eligibility. Never commit a client secret or signing key. The name is a local preference and grants no access to vault content.
+
+The map checks location permission and device services on resume and listens for location mode changes. Permission, precision, a pending lookup and a failed lookup have separate labels. A saved fix has a timestamp. Permission and a map fix do not indicate that SOS tracking is active.
+
+Deferred checks include clean install and upgrade, interrupted setup, Google cancellation, guest and offline use, denial and later grants, a disabled location provider, approximate access, setup replay, accessibility, all three languages and no real actions during the tour. Confirm Google authorization on a Play-installed build before release.
+
 ## Batch 5A — Offline safety guides
 
 **Settings → Safety guides** opens three short lessons with practical examples in English, Hindi and Marathi. Readers can expand a topic, think through a situation and reveal an explanation. Content is bundled with the app. The reading screen needs no account, permissions, network or emergency data.
@@ -70,7 +80,7 @@ The JDK 21 tool prompts for the keystore password. For a noninteractive signing 
 
 ## Batch 2B — Play build preparation
 
-The release targets API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. It uses rule-based drop and snatch detection. Optional TensorFlow scoring, simulated waveforms, Notes launcher, community hazard examples and nearby exchange are absent from the live release. Google profile setup and Bluetooth exchange sources are retained only for development. **Lock and exit** locks the vault and sends the app to the background. It does not stop recording, location sharing or armed screen-off monitoring.
+The release targets API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. It uses rule-based drop and snatch detection. Optional TensorFlow scoring, simulated waveforms, Notes launcher, community hazard examples and nearby exchange are absent from the live release. Bluetooth exchange remains development-only. Google name import is optional in release builds. **Lock and exit** locks the vault and sends the app to the background. It does not stop recording, location sharing or armed screen-off monitoring.
 
 * There is no startup permission bundle. Set up the microphone and notifications under **Settings → Feature access**. A manual SOS can still attempt SMS without microphone access. Camera, one-time map positioning and ongoing SOS location sharing have separate actions. Android can offer approximate location. Map tiles are requested from OpenStreetMap. The map supplies no SOS coordinates.
 * **Settings → Trusted contacts → Allow emergency SMS** explains automatic sends, optional recent location and carrier charges. VAANI attempts one SMS per configured recipient per activation. Delivery depends on permissions, SIM and network. No hash follow-up or police dispatch.

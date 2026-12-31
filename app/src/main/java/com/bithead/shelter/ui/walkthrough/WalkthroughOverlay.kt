@@ -82,7 +82,7 @@ fun FeatureHelpDialog(onDismiss: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WalkthroughOverlay(stepIndex: Int, target: Rect?, ready: Boolean,
-    onStart: () -> Unit, onBack: () -> Unit, onNext: () -> Unit, onSkip: () -> Unit) {
+    onStart: () -> Unit, onBack: () -> Unit, onNext: () -> Unit, onSkip: () -> Unit, firstName: String = "") {
     val welcome = stepIndex < 0
     val step = walkthroughSteps.getOrNull(stepIndex)
     var timedOut by remember(stepIndex, ready) { mutableStateOf(false) }
@@ -138,9 +138,19 @@ fun WalkthroughOverlay(stepIndex: Int, target: Rect?, ready: Boolean,
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             Text(pane, style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.semantics { heading() })
-                            if (welcome) Text(stringResource(R.string.tour_welcome_body))
-                            else FeatureDescription(step!!.feature)
-                            Text(stringResource(R.string.tour_passive), style = MaterialTheme.typography.bodySmall)
+                            if (welcome) {
+                                if (firstName.isNotBlank()) Text(firstName, style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.tour_welcome_body))
+                                Text(stringResource(R.string.tour_passive), style = MaterialTheme.typography.bodySmall)
+                            } else Text(com.bithead.shelter.ui.localization.uiText(when (step!!.feature) {
+                                FeatureHelp.ALERT -> "Hold for two seconds to start SOS. Check the button for available actions."
+                                FeatureHelp.SAFEWORD -> "Motion can open a brief voice check. Set and practice your phrase in Settings."
+                                FeatureHelp.VAULT -> "Unlock here to review, recover or export evidence records."
+                                FeatureHelp.MAP -> "Request a map position here. SOS location sharing is a separate setting."
+                                FeatureHelp.SUPPORT -> "Find support services here. Phone links open the dialer."
+                                FeatureHelp.NAVIGATION -> "Choose Settings to manage contacts, permissions and screen-off protection."
+                                else -> "The eye darkens the display. The lock exits VAANI. Active protection continues."
+                            }))
                             if (!welcome && timedOut) Text(stringResource(R.string.tour_target_unavailable),
                                 style = MaterialTheme.typography.bodySmall)
                         }

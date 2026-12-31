@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tour_welcome_title">Welcome to VAANI</string>
-    <string name="tour_welcome_body">Take a guided tour of your safety features. You can replay it anytime in Settings.</string>
-    <string name="tour_start">Start walkthrough</string>
-    <string name="tour_not_now">Not now</string>
+    <string name="tour_welcome_body">Learn the controls in seven short steps. Replay anytime from Settings.</string>
+    <string name="tour_start">Start quick tour</string>
+    <string name="tour_not_now">Maybe later</string>
     <string name="tour_back">Back</string>
     <string name="tour_next">Next</string>
     <string name="tour_skip">Skip tour</string>
@@ -29,13 +29,13 @@
     <string name="feature_vault_body">Evidence is encrypted on this device. Authenticate with your device security to view recordings or export a chain-of-custody record. No cloud or peer sync is connected.</string>
     <string name="feature_camera_title">Photo and video evidence</string>
     <string name="feature_camera_body">Capture a private photo or a silent video up to 60 seconds, or import an image or video. Each item is encrypted and added to the evidence chain.</string>
-    <string name="feature_map_title">Community map</string>
+    <string name="feature_map_title">Map and location</string>
     <string name="feature_map_body">Map tiles use OpenStreetMap. No live risk or responder data is available.</string>
     <string name="feature_support_title">Support resources</string>
     <string name="feature_support_body">Find public support resources and official links here. Phone actions open your dialer so you remain in control.</string>
     <string name="feature_decoy_title">Decoy call</string>
     <string name="feature_decoy_body">Show a simulated incoming-call screen now or after a delay. It rings locally but does not place a real call or play a voice conversation.</string>
-    <string name="feature_disguise_title">Lock and exit</string>
+    <string name="feature_disguise_title">Lock and blackout</string>
     <string name="feature_disguise_body">Locks private details and leaves VAANI. Active recording and armed services continue.</string>
     <string name="feature_replay_title">Replay the walkthrough</string>
     <string name="feature_replay_body">Return to Help &amp; onboarding in Settings to replay this tour anytime. Feature help also lets you review individual explanations.</string>

@@ -1,8 +1,16 @@
 # VAANI privacy policy
 
-Android release • Revision 1 • Maintained by arsh-bhagat for VAANI
+Android release • Revision 2 • Maintained by arsh-bhagat for VAANI
 
-VAANI helps you contact people you choose and keep evidence on your phone. It has no developer account system, evidence server, advertising or analytics SDK, Google profile integration or Bluetooth exchange in this release. We do not sell your information. VAANI does not dispatch emergency services.
+VAANI helps you contact people you choose and keep evidence on your phone. It has no developer account system, evidence server, advertising or analytics SDK or Bluetooth exchange in this release. We do not sell your information. VAANI does not dispatch emergency services.
+
+## Optional profile and setup
+
+You can use VAANI without an account. Your preferred name and setup progress are stored on this phone so setup can resume and the tour can greet you. To change or remove the name, open Settings → Help & onboarding → Open setup, edit or clear the field and continue. Clearing app storage also removes it and destroys local evidence.
+
+If you select Sign in with Google, Android Credential Manager and Google process the request. Google can receive app, device, account and network information under its own policies. The credential can contain an email address, identifier, ID token, display name and photo link. VAANI saves only the preferred name. It does not create a server account, use Google to unlock evidence or send your evidence to Google.
+
+Choosing Preview Google photo requests that image from Google over HTTPS, revealing the photo link and IP address to the provider. VAANI displays the preview in memory and does not save the image. Removing your local name does not delete your Google account or provider records. Manage Google access in your Google account settings.
 
 ## Trusted contacts and emergency SMS
 

@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="tour_welcome_title">VAANI मध्ये स्वागत आहे</string>
-    <string name="tour_welcome_body">तुमच्या सुरक्षा सुविधांची ओळख करून घ्या. सेटिंग्जमध्ये कधीही पुन्हा पाहू शकता.</string>
+    <string name="tour_welcome_body">सात छोट्या टप्प्यांत नियंत्रणे समजून घ्या. सेटिंग्जमध्ये पुन्हा पाहू शकता.</string>
     <string name="tour_start">परिचय सुरू करा</string>
-    <string name="tour_not_now">आत्ता नको</string>
+    <string name="tour_not_now">नंतर</string>
     <string name="tour_back">मागे</string>
     <string name="tour_next">पुढे</string>
     <string name="tour_skip">परिचय वगळा</string>
@@ -29,13 +29,13 @@
     <string name="feature_vault_body">पुरावा याच उपकरणावर कूटबद्ध होतो. रेकॉर्डिंग पाहण्यासाठी किंवा ताबा साखळी निर्यात करण्यासाठी उपकरणाच्या सुरक्षेद्वारे ओळख पडताळा. क्लाउड किंवा इतर उपकरणाशी समक्रमण जोडलेले नाही.</string>
     <string name="feature_camera_title">फोटो आणि व्हिडिओ पुरावे</string>
     <string name="feature_camera_body">खाजगी फोटो किंवा 60 सेकंदांपर्यंत आवाज नसलेला व्हिडिओ घ्या, किंवा प्रतिमा किंवा व्हिडिओ आयात करा. प्रत्येक गोष्ट कूटबद्ध होऊन पुरावा साखळीत जोडली जाते.</string>
-    <string name="feature_map_title">समुदायाचा नकाशा</string>
+    <string name="feature_map_title">नकाशा आणि स्थान</string>
     <string name="feature_map_body">नकाशा OpenStreetMap वरून येतो. जोखीम किंवा बचाव पथकाची थेट माहिती उपलब्ध नाही.</string>
     <string name="feature_support_title">मदत संसाधने</string>
     <string name="feature_support_body">येथे सार्वजनिक मदत संसाधने आणि अधिकृत लिंक मिळतात. फोन कृती तुमचा डायलर उघडतात, त्यामुळे नियंत्रण तुमच्याकडे राहते.</string>
     <string name="feature_decoy_title">बनावट कॉल</string>
     <string name="feature_decoy_body">आता किंवा काही वेळानंतर येणाऱ्या बनावट कॉलची स्क्रीन दाखवा. फोनवर घंटी वाजते, पण खरा कॉल होत नाही किंवा संभाषण वाजत नाही.</string>
-    <string name="feature_disguise_title">लॉक करून बाहेर पडा</string>
+    <string name="feature_disguise_title">लॉक आणि काळी स्क्रीन</string>
     <string name="feature_disguise_body">खासगी तपशील लॉक करून VAANI मधून बाहेर पडा. सुरू असलेले ध्वनिमुद्रण आणि सक्रिय सेवा सुरू राहतील.</string>
     <string name="feature_replay_title">परिचय पुन्हा पाहा</string>
     <string name="feature_replay_body">हा परिचय कधीही पुन्हा पाहण्यासाठी सेटिंग्जमधील मदत आणि परिचय उघडा. सुविधा मदतीत स्वतंत्र स्पष्टीकरणेही पाहू शकता.</string>

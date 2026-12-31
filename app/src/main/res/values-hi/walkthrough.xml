@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="tour_welcome_title">VAANI में आपका स्वागत है</string>
-    <string name="tour_welcome_body">अपनी सुरक्षा सुविधाओं का परिचय लें। इसे सेटिंग्स में कभी भी फिर देख सकते हैं।</string>
+    <string name="tour_welcome_body">सात छोटे चरणों में नियंत्रण जानें। सेटिंग्स में फिर देख सकते हैं।</string>
     <string name="tour_start">परिचय शुरू करें</string>
-    <string name="tour_not_now">अभी नहीं</string>
+    <string name="tour_not_now">बाद में</string>
     <string name="tour_back">पीछे</string>
     <string name="tour_next">आगे</string>
     <string name="tour_skip">परिचय छोड़ें</string>
@@ -29,13 +29,13 @@
     <string name="feature_vault_body">साक्ष्य इसी डिवाइस पर एन्क्रिप्ट होता है। रिकॉर्डिंग देखने या अभिरक्षा शृंखला निर्यात करने के लिए डिवाइस की सुरक्षा से पहचान सत्यापित करें। क्लाउड या अन्य डिवाइस से सिंक जुड़ा नहीं है।</string>
     <string name="feature_camera_title">फ़ोटो और वीडियो साक्ष्य</string>
     <string name="feature_camera_body">निजी फ़ोटो या अधिकतम 60 सेकंड का बिना आवाज़ वाला वीडियो लें, या छवि या वीडियो आयात करें। हर आइटम एन्क्रिप्ट होकर साक्ष्य शृंखला में जुड़ता है।</string>
-    <string name="feature_map_title">समुदाय का नक्शा</string>
+    <string name="feature_map_title">नक्शा और स्थान</string>
     <string name="feature_map_body">नक्शा OpenStreetMap से आता है। जोखिम या बचाव दल की लाइव जानकारी नहीं है।</string>
     <string name="feature_support_title">सहायता संसाधन</string>
     <string name="feature_support_body">यहाँ सार्वजनिक सहायता संसाधन और आधिकारिक लिंक मिलते हैं। फ़ोन कार्य आपका डायलर खोलते हैं ताकि नियंत्रण आपके पास रहे।</string>
     <string name="feature_decoy_title">नकली कॉल</string>
     <string name="feature_decoy_body">अभी या कुछ समय बाद नकली आने वाली कॉल की स्क्रीन दिखाएँ। फ़ोन पर घंटी बजती है, लेकिन असली कॉल नहीं होती और कोई बातचीत नहीं चलती।</string>
-    <string name="feature_disguise_title">लॉक करके बाहर जाएँ</string>
+    <string name="feature_disguise_title">लॉक और काली स्क्रीन</string>
     <string name="feature_disguise_body">निजी जानकारी लॉक करके VAANI से बाहर जाएँ। चालू रिकॉर्डिंग और सक्रिय सेवाएँ चलती रहेंगी।</string>
     <string name="feature_replay_title">परिचय फिर देखें</string>
     <string name="feature_replay_body">इस परिचय को कभी भी फिर देखने के लिए सेटिंग्स में सहायता और परिचय पर जाएँ। सुविधा सहायता में अलग-अलग विवरण भी देख सकते हैं।</string>

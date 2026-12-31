@@ -101,6 +101,8 @@ fun VaaniApp(
     onInterruptedAction: (InterruptedItem, Boolean) -> Unit = { _, _ -> },
     onInterruptedCapture: (java.io.File) -> Unit = {},
     mediaBusy: Boolean = false,
+    replaySetup: () -> Unit = {}, setupName: String = "",
+    mapBusy: Boolean = false, mapFailed: Boolean = false,
     smsBatch: String? = null,
     alertMessage: String? = null,
     speechStatus: String = "Voice support has not been checked",
@@ -185,7 +187,7 @@ fun VaaniApp(
             // Let the newly selected tab compose and place before consulting its old list state.
             withFrameNanos { }
             withFrameNanos { }
-            if (step.feature == FeatureHelp.NAVIGATION) {
+            if (step.feature == FeatureHelp.NAVIGATION || step.feature == FeatureHelp.QUICK_EXIT) {
                 targetReady = tour.targets[step.feature] != null
                 return@LaunchedEffect
             }
@@ -288,11 +290,13 @@ fun VaaniApp(
                         Text("VAANI", style = MaterialTheme.typography.titleLarge)
                         if (tab != 0) Text(uiText(listOf("", "Evidence / Vault", "Map", "Support Network", "Discreet Settings")[tab]), style = MaterialTheme.typography.labelMedium, color = ShelterBlueSoft)
                     }
+                    Row(Modifier.featureTarget(FeatureHelp.QUICK_EXIT)) {
                     IconButton(onClick = { onLockVault(); blackout = true }) {
                         Icon(Icons.Outlined.VisibilityOff, uiText("Blackout display"), tint = TextMidGray)
                     }
                     IconButton(onClick = quickExit) {
                         Icon(Icons.Outlined.Lock, uiText("Lock and exit"), tint = GoldPrimary)
+                    }
                     }
             }
 
@@ -340,9 +344,9 @@ fun VaaniApp(
                     onPlaybackSeek, mediaPreviewState, onOpenMedia, onCloseMedia, onExport, onDeleteEvidence,
                     { onLockVault(); blackout = true }, { showCamera = true }, onImportMedia,
                     onLockVault, locationTracking, cachedLocation, smsStatuses, interruptedItems, onInterruptedAction)
-                2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation)
+                2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, mapBusy, mapFailed, onRefreshMapLocation)
                 3 -> SupportScreen(quickExit)
-                4 -> SettingsScreen(settingsPage, selectPage, power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, onAudioAccess, onNotificationAccess, quickExit, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech, onPractice)
+                4 -> SettingsScreen(settingsPage, selectPage, power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, onAudioAccess, onNotificationAccess, quickExit, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, replaySetup, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech, onPractice)
             }
         }
     }
@@ -350,7 +354,7 @@ fun VaaniApp(
     if (showFeatureHelp && available) FeatureHelpDialog { showFeatureHelp = false }
     if (visibleTour) {
         WalkthroughOverlay(tourIndex, if (tourIndex >= 0) tour.targets[walkthroughSteps[tourIndex].feature] else null,
-            targetReady && (tourIndex < 0 || tour.targets[walkthroughSteps[tourIndex].feature] != null), onStart = { targetReady = false; tourIndex = 0 }, onBack = { targetReady = false; tourIndex-- },
+            targetReady && (tourIndex < 0 || tour.targets[walkthroughSteps[tourIndex].feature] != null), firstName = if (replay) "" else setupName, onStart = { targetReady = false; tourIndex = 0 }, onBack = { targetReady = false; tourIndex-- },
             onNext = { targetReady = false; if (tourIndex == walkthroughSteps.lastIndex) finishTour(true) else tourIndex++ },
             onSkip = { finishTour(false) })
     }
