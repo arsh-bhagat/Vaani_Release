@@ -1,15 +1,13 @@
 package com.bithead.shelter.ai
 
-/** Continuous acoustic activation and motion arming are independent preferences. */
+/** Automatic recognition is limited to a motion-initiated window. */
 object ListeningPolicy {
-    fun mayListen(acousticEnabled: Boolean, motionEnabled: Boolean, windowPending: Boolean): Boolean =
-        acousticEnabled || (motionEnabled && windowPending)
+    fun mayListen(motionEnabled: Boolean, windowPending: Boolean) = motionEnabled && windowPending
 
-    fun mayMatch(acousticEnabled: Boolean, motionEnabled: Boolean, windowPending: Boolean,
-        windowOpening: Boolean, deadlineMs: Long, nowMs: Long): Boolean =
-        if (windowPending) motionEnabled && !windowOpening && deadlineMs > nowMs
-        else acousticEnabled
+    fun mayMatch(motionEnabled: Boolean, windowPending: Boolean, windowOpening: Boolean,
+        deadlineMs: Long, nowMs: Long) =
+        mayListen(motionEnabled, windowPending) && !windowOpening && deadlineMs > nowMs
 
-    fun mayActivate(acousticEnabled: Boolean, motionEnabled: Boolean, confirmedInWindow: Boolean): Boolean =
-        if (confirmedInWindow) motionEnabled else acousticEnabled
+    fun mayActivate(motionEnabled: Boolean, confirmedInWindow: Boolean) =
+        motionEnabled && confirmedInWindow
 }

@@ -20,7 +20,7 @@
     <string name="feature_navigation_title">Find your way around</string>
     <string name="feature_navigation_body">Use the tabs to reach SOS, Vault, Map, Support and Settings.</string>
     <string name="feature_safeword_title">Safeword protection</string>
-    <string name="feature_safeword_body">Choose your trigger phrase and enable continuous acoustic listening while the app is open in the foreground. Turning it off does not disable motion confirmation or its 15-second safeword window. Offline recognition depends on your device.</string>
+    <string name="feature_safeword_body">Choose your phrase in Settings → Safeword. Enable Motion confirmation to listen briefly after a gesture. The microphone stops when the window ends unless SOS recording starts.</string>
     <string name="feature_alert_title">Record and alert</string>
     <string name="feature_alert_body">Hold SOS for two seconds. With permission, configured contacts can receive one SMS. Audio can continue after locking until stopped or timed out, then encrypts locally. At 10% or below, new alerts skip audio.</string>
     <string name="feature_contacts_title">Trusted contacts</string>

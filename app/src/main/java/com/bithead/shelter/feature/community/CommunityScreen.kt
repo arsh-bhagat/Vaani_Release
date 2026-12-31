@@ -233,7 +233,6 @@ internal fun CommunityScreen(
         contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Panel {
             Heading("Map")
-            Caption("Map tiles use OpenStreetMap. No live risk or responder data is available.")
         } }
         item(key = "map") {
             LeafletMap("All Signals", latitude, longitude, accuracyMeters, locationTimestamp, recenter,

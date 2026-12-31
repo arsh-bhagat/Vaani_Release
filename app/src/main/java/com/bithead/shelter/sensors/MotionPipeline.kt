@@ -74,8 +74,9 @@ class MotionAnomalyGate {
     private var previous: ImuFrame? = null
     private var freefallStart: Long? = null
     private var freefallQualifiedAt: Long? = null
+    private var rotationalShock = false
 
-    fun reset() { previous = null; freefallStart = null; freefallQualifiedAt = null; lastWasDrop = false }
+    fun reset() { previous = null; freefallStart = null; freefallQualifiedAt = null; lastWasDrop = false; rotationalShock = false }
 
     fun add(frame: ImuFrame): Boolean {
         lastWasDrop = false
@@ -87,15 +88,23 @@ class MotionAnomalyGate {
         }
         if (magnitude < 3f) {
             val start = freefallStart ?: frame.timestampNs.also { freefallStart = it }
-            if (frame.timestampNs - start >= 60_000_000L) freefallQualifiedAt = frame.timestampNs
+            if (frame.timestampNs - start >= 120_000_000L) freefallQualifiedAt = frame.timestampNs
         } else freefallStart = null
         val qualified = freefallQualifiedAt
-        val drop = qualified != null && frame.timestampNs - qualified <= 600_000_000L && magnitude > 35f
+        val drop = qualified != null && frame.timestampNs - qualified <= 180_000_000L && magnitude > 40f
         lastWasDrop = drop
-        if (drop || (qualified != null && frame.timestampNs - qualified > 600_000_000L)) freefallQualifiedAt = null
+        if (drop || (qualified != null && frame.timestampNs - qualified > 180_000_000L)) freefallQualifiedAt = null
         val jerk = if (last == null) 0f else
             kotlin.math.abs(magnitude - magnitude(last.values, 0)) / ((frame.timestampNs - last.timestampNs) / 1e9f)
-        return drop || (jerk > 150f && magnitude(frame.values, 3) > 6f)
+        // At 50 Hz, reject a lone impact or twist. Require rotation across adjacent
+        // samples and a strong acceleration spike on one of those samples.
+        val rotating = magnitude(frame.values, 3) > 6f
+        val shock = rotating && magnitude > 20f && jerk > 300f
+        val snatch = rotating && last != null &&
+            frame.timestampNs - last.timestampNs == MotionContract.PERIOD_NS &&
+            (rotationalShock || (shock && magnitude(last.values, 3) > 6f))
+        rotationalShock = shock
+        return drop || snatch
     }
 
     private fun magnitude(values: FloatArray, offset: Int): Float =

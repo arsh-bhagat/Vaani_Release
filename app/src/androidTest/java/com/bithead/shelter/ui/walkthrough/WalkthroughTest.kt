@@ -24,6 +24,12 @@ class WalkthroughTest {
     private var actions = 0
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    private fun openSetting(title: String) {
+        compose.onNodeWithText("Settings", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("settings_menu").performScrollToNode(hasText(title))
+        compose.onNodeWithText(title).performClick()
+    }
+
     private fun launchApp() {
         compose.setContent {
             MaterialTheme {
@@ -41,7 +47,7 @@ class WalkthroughTest {
                     mediaPreviewState = EvidenceMediaPreviewState(), onOpenMedia = { actions++ }, onCloseMedia = {},
                     onExport = { actions++ }, onDeleteEvidence = { actions++ },
                     onVerifyChain = { actions++ }, onUnlockVault = { actions++ },
-                    listening = false, listeningActive = false, onListeningChange = { actions++ },
+                    listeningActive = false,
                     gestureWakeMode = true, gestureWindowOpening = false, gestureWindowSecondsRemaining = 0,
                     onGestureWakeModeChange = { actions++ }, onLockVault = {}, onVaultHidden = {},
                     onQuickExit = { actions++ }, onRefreshMapLocation = { actions++ },
@@ -87,7 +93,7 @@ class WalkthroughTest {
             compose.onNodeWithText(if (index == walkthroughSteps.lastIndex) "Finish" else "Next").performClick()
         }
         compose.runOnIdle { assertFalse(offered); assertFalse(suppressed); assertEquals(0, actions) }
-        compose.onNodeWithText("Settings", useUnmergedTree = true).performClick()
+        openSetting("Help & onboarding")
         compose.onNodeWithTag("settings_list").performScrollToNode(hasText("Replay walkthrough"))
         compose.onNodeWithText("Replay walkthrough").performClick()
         compose.onNodeWithText("Start walkthrough").performClick()
@@ -100,7 +106,7 @@ class WalkthroughTest {
         launchApp()
         compose.onNodeWithText("Not now").performClick()
         compose.runOnIdle { assertFalse(offered); assertFalse(suppressed) }
-        compose.onNodeWithText("Settings", useUnmergedTree = true).performClick()
+        openSetting("Help & onboarding")
         compose.onNodeWithTag("settings_list").performScrollToNode(hasText("Feature help"))
         compose.onNodeWithText("Feature help").performClick()
         compose.onNodeWithText("Learn about a feature").assertIsDisplayed()
@@ -131,7 +137,7 @@ class WalkthroughTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
         compose.onNodeWithText("Set • Hidden", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("TEST PHRASE", substring = true, useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("Settings", useUnmergedTree = true).performClick()
+        openSetting("Safeword")
         compose.onNodeWithTag("settings_list").performScrollToNode(
             hasText("Unlock to view, practice or change your safeword")
         )

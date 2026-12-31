@@ -2,11 +2,17 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Motion and settings update
+
+Open Settings and select a heading. Use Back to return to the list. Choose Motion confirmation to enable gesture detection, Safeword to unlock and edit or practice a phrase, and Screen-off protection to arm a supported phone. The SOS screen shows microphone status without a continuous listening switch.
+
+Both foreground and screen-off monitoring now require at least 120 ms of near-freefall followed by an impact above 40 m/s² within 180 ms, or a strong shock with rapid rotation over consecutive 50 Hz samples. These are provisional thresholds. Validate with typical pocket and bed placement and deliberate motion on supported devices before release. Use an isolated test profile with no saved contacts and two-motion SOS disabled for handling checks. Avoid deliberately dropping a device.
+
 ## Batch 4A — SOS dashboard
 
 The SOS tab distinguishes text setup, microphone access, active screen-off monitoring and location sharing. The gold control adapts to the available actions. Hold for two seconds or use the accessibility activation and confirmation. The latest text summary is per recipient and hides identities. Sent does not guarantee delivery. The recorder shows an elapsed incident timer only after startup is confirmed.
 
-Settings opens with trusted contacts and location. Authenticate in Settings before viewing, practicing or replacing a safeword. Lock and exit hides private details and leaves ongoing services running. A manual SOS remains independent of unlocking.
+Settings lists headings that open individual pages. Authenticate in Settings before viewing, practicing or replacing a safeword. Lock and exit hides private details and leaves ongoing services running. A manual SOS remains independent of unlocking.
 
 For device review, check the [interface decision table](docs/interface-review.md) with synthetic contacts, consent and a dedicated test SIM. Include TalkBack confirmation and cancellation, large fonts, Hindi and Marathi, and backgrounding while the phrase editor is visible.
 
@@ -52,7 +58,7 @@ The release targets API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. 
 
 ## Batch 2A.3B — safeword practice and trigger rules
 
-Use **Settings → Acoustic trigger → Unlock vault → Practice safeword** with more than 10% battery and screen-off monitoring stopped. Press **Start practice**, wait for the microphone indicator, then say your saved phrase. The dialog shows whether the phrase matched. It uses the selected foreground speech engine. Keep **Use on-device speech only** enabled for offline practice.
+Use **Settings → Safeword → Unlock vault → Practice safeword** with more than 10% battery and screen-off monitoring stopped. Press **Start practice**, wait for the microphone indicator, then say your saved phrase. The dialog shows whether the phrase matched. It uses the selected foreground speech engine. Keep **Use on-device speech only** enabled for offline practice.
 
 * The practice listener has no alert or evidence actions. Automatic triggers are paused for the entire dialog, including after a result. Close the dialog to resume your configured foreground protection. Leaving the app ends practice. Re-arm screen-off monitoring separately if needed.
 * Each attempt has a 15-second limit, or 8 seconds in power saving, including microphone setup. A battery mode change cancels the current attempt. If audio fails, check the microphone permission and close competing audio apps. Use **Check voice support** to retry after a persistent speech error.
@@ -72,7 +78,7 @@ Use **Settings → Acoustic trigger → Unlock vault → Practice safeword** wit
 
 ## Batch 2A.2 — optional screen-off protection
 
-Enable **Motion confirmation**, unlock the vault and select **Settings → Arm screen-off protection** before locking. The notification identifies VAANI on the lock screen. Use **Stop monitoring** there or in Settings. This session ends on SOS, disabling motion, starting a walkthrough, stopping the service or process death. There is no automatic rearm on reboot. Ordinary background app switching with the phone unlocked does not enable detection.
+Enable **Motion confirmation**, unlock the vault and select **Settings → Screen-off protection → Arm screen-off protection** before locking. The notification identifies VAANI on the lock screen. Use **Stop monitoring** there or in Settings. This session ends on SOS, disabling motion, starting a walkthrough, stopping the service or process death. There is no automatic rearm on reboot. Ordinary background app switching with the phone unlocked does not enable detection.
 
 * Requires Android 12+, wake-up variants of **both** accelerometer and gyroscope, a local Vosk pack or Android on-device speech, microphone permission and notifications. Install the selected speech language first. Hardware availability does not guarantee reliable event delivery or recognition. Unsupported devices retain foreground motion controls.
 * The user starts the foreground service while visible. It requests 50 Hz wake-up sensor streams with up to 250 ms batch latency while locked or noninteractive. Device FIFO support determines actual batching. There is no continuous CPU wake lock. A bounded partial wake lock covers each short speech window. No microphone input is requested by this monitor until a candidate gesture. A speech service can end the window early.
@@ -83,12 +89,12 @@ Enable **Motion confirmation**, unlock the vault and select **Settings → Arm s
 
 Start SOS with VAANI visible. The app attempts SMS first. With microphone permission, a foreground service can continue an active audio recording through app switches, rotation or screen lock. Allow notifications for the **Stop and seal** action, or reopen VAANI to stop. Video still stops on pause. Android or the user can terminate the service. It never automatically restarts or resends SMS.
 
-By default, motion and voice triggers require VAANI in the foreground. Continuous listening is off on new installs. Existing preferences are retained. Enable motion in Settings for gesture-first detection. Keep continuous listening off for this workflow. The app checks battery capacity and Android Battery Saver on motion and SOS. A recording keeps the limit selected at activation.
+By default, motion and voice triggers require VAANI in the foreground. Enable Settings → Motion confirmation for gesture-first detection. The former continuous listening preference is removed on upgrade. The app checks battery capacity and Android Battery Saver on motion and SOS. A recording keeps the limit selected at activation.
 
 | Battery at trigger | Voice confirmation after motion | New SOS audio | Requested location interval |
 | --- | --- | --- | --- |
 | Above 20% | 15 seconds | 5 minutes maximum | 30 seconds |
-| 11–20% or Battery Saver above 10% | 8 seconds, continuous listening paused | 2 minutes maximum | 60 seconds |
+| 11–20% or Battery Saver above 10% | 8 seconds | 2 minutes maximum | 60 seconds |
 | 6–10% | Off | Off | 110 seconds, network only |
 | 0–5% | Off, motion paused by default | Off | 110 seconds, network only |
 

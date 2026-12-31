@@ -82,7 +82,7 @@ fun VaaniApp(
     onCloseMedia: () -> Unit,
     onExport: (Evidence) -> Unit, onDeleteEvidence: (Evidence) -> Unit,
     onVerifyChain: () -> Unit, onUnlockVault: () -> Unit,
-    listening: Boolean, listeningActive: Boolean, onListeningChange: (Boolean) -> Unit,
+    listeningActive: Boolean,
     gestureWakeMode: Boolean, gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onGestureWakeModeChange: (Boolean) -> Unit, onLockVault: () -> Unit, onVaultHidden: () -> Unit,
     onQuickExit: () -> Unit = {}, onAudioAccess: () -> Unit = {}, onNotificationAccess: () -> Unit = {},
@@ -103,7 +103,6 @@ fun VaaniApp(
     mediaBusy: Boolean = false,
     alertMessage: String? = null,
     speechStatus: String = "Voice support has not been checked",
-    speechAvailable: Boolean = true,
     onUseSuggestedSafeword: (String) -> Unit = {},
     onRefreshSpeech: () -> Unit = {}, onDownloadSpeech: () -> Unit = {}, onPractice: () -> Unit = {}
 ) {
@@ -113,6 +112,11 @@ fun VaaniApp(
     var decoyCall by rememberSaveable { mutableStateOf(false) }
     var showCamera by rememberSaveable { mutableStateOf(false) }
     val listStates = listOf(rememberLazyListState(), rememberLazyListState(), rememberLazyListState(), rememberLazyListState(), rememberLazyListState())
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    val selectPage: (SettingsPage?) -> Unit = { page ->
+        if (page != null) listStates[4].requestScrollToItem(0)
+        settingsPage = page
+    }
     val tour = remember { WalkthroughScope(listStates) }
     var tourIndex by rememberSaveable(key = "tour_index_$walkthroughSessionId") { mutableIntStateOf(-2) }
     var replay by rememberSaveable(key = "tour_replay_$walkthroughSessionId") { mutableStateOf(false) }
@@ -128,6 +132,7 @@ fun VaaniApp(
     val targetPadding = with(LocalDensity.current) { 16.dp.toPx() }
     val finishTour: (Boolean) -> Unit = { completed ->
         tourIndex = -2
+        settingsPage = if (replay) SettingsPage.HELP else null
         tab = if (replay) 4 else 0
         onWalkthroughActive(false)
         onWalkthroughHandled(completed)
@@ -154,6 +159,14 @@ fun VaaniApp(
         targetReady = false
         if (visibleTour && tourIndex >= 0) {
             val step = walkthroughSteps[tourIndex]
+            if (step.tab == 4) {
+                selectPage(when (step.feature) {
+                    FeatureHelp.CONTACTS -> SettingsPage.CONTACTS
+                    FeatureHelp.QUICK_EXIT -> SettingsPage.EXIT
+                    FeatureHelp.REPLAY -> SettingsPage.HELP
+                    else -> null
+                })
+            }
             tab = step.tab
             // Let the newly selected tab compose and place before consulting its old list state.
             withFrameNanos { }
@@ -212,7 +225,11 @@ fun VaaniApp(
     }
     val quickExit = { onLockVault(); tab = 0; onQuickExit() }
     BackHandler(blackout || tab != 0) {
-        when { blackout -> blackout = false; else -> tab = 0 }
+        when {
+            blackout -> blackout = false
+            tab == 4 && settingsPage != null -> selectPage(null)
+            else -> tab = 0
+        }
     }
     if (blackout) {
         Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
@@ -274,7 +291,7 @@ fun VaaniApp(
                     tabs.forEachIndexed { i, title ->
                         val active = tab == i
                         Column(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = active, role = androidx.compose.ui.semantics.Role.Tab,
-                            onClick = { tab = i }), horizontalAlignment = Alignment.CenterHorizontally) {
+                            onClick = { settingsPage = null; tab = i }), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.fillMaxWidth().height(2.dp).background(if (active) GoldPrimaryDim else Color.Transparent))
                             Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -298,7 +315,8 @@ fun VaaniApp(
                     power, criticalGestures, pauseAtFive, recordingSeconds, recordingStarted,
                     isEmergency, isSealing, mediaBusy, safeword.isNotBlank(), alertMessage,
                     listeningActive, gestureWindowOpening, gestureWindowSecondsRemaining,
-                    onTrigger, { listStates[4].requestScrollToItem(0); tab = 4 }, onAudioAccess, decoyDelay,
+                    onTrigger, { selectPage(SettingsPage.CONTACTS); tab = 4 },
+                    { selectPage(null); tab = 4 }, onAudioAccess, decoyDelay,
                     { if (it == 0) decoyCall = true else decoyDelay = it },
                     trustedContacts.size, { showCamera = true }, activeIncidentId,
                     locationTracking, smsStatuses
@@ -310,7 +328,7 @@ fun VaaniApp(
                     onLockVault, locationTracking, cachedLocation, smsStatuses, interruptedItems, onInterruptedAction)
                 2 -> CommunityScreen(mapLat, mapLng, mapAccuracyMeters, mapLocationTimestamp, onRefreshMapLocation)
                 3 -> SupportScreen(quickExit)
-                4 -> SettingsScreen(power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, listening, onListeningChange, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, onAudioAccess, onNotificationAccess, quickExit, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech, onPractice)
+                4 -> SettingsScreen(settingsPage, selectPage, power, criticalGestures, pauseAtFive, onBatteryOptions, safeword, gestureWakeMode, onGestureWakeModeChange, onEditSafeword, onAudioAccess, onNotificationAccess, quickExit, vaultUnlocked, onUnlockVault, trustedContacts, smsStatuses, locationTracking, cachedLocation, onAddContact, onRemoveContact, onPickContact, onLocationTrackingChange, onRequestSmsPermission, onImportMedia, { showCamera = true }, startReplay, { showFeatureHelp = true }, available, speechStatus, onUseSuggestedSafeword, onRefreshSpeech, onDownloadSpeech, onPractice)
             }
         }
     }

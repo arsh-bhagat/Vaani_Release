@@ -30,7 +30,7 @@ fun SpeechSettingsCard(safeword: String?, speechStatus: String, onUseSafeword: (
         Text(uiText("Speech language"), style = MaterialTheme.typography.titleMedium)
         Text(language.name)
         OutlinedButton(onClick = { showLanguages = true }, enabled = enabled) { Text(uiText("Choose speech language")) }
-        Text(uiText("Speech language only changes voice recognition and phrase suggestions. Interface language is set separately above."))
+        Text(uiText("Speech language changes voice recognition and phrase suggestions only."))
         HorizontalDivider()
         Text(uiText(speechStatus))
         Row {

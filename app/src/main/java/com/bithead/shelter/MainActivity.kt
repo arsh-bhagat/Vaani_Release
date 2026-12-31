@@ -167,8 +167,6 @@ class MainActivity : FragmentActivity() {
     private var criticalGestures by mutableStateOf(false)
     private var pauseAtFive by mutableStateOf(true)
     private var windowSeconds = 15
-    private var continuousPreference by mutableStateOf(false)
-    private val listeningEnabled get() = continuousPreference && power == PowerPolicy.NORMAL
     private val motionAllowed get() = Recording.state.value.id == null && power.motionAllowed(criticalGestures, pauseAtFive)
     private val batteryReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = refreshPower()
@@ -184,7 +182,6 @@ class MainActivity : FragmentActivity() {
         cancelSafewordSession()
         if (!foreground || recognitionSuppressed) return
         if (!motionAllowed) gestureDetector.stop() else if (gestureWakeMode && motionAllowed) gestureDetector.start()
-        restartSafewordListening()
     }
 
     private fun setBatteryOptions(direct: Boolean, pause: Boolean) {
@@ -208,7 +205,6 @@ class MainActivity : FragmentActivity() {
     private var safewordActivationPending = false
     private var pendingGestureEnable = false
     private var disclosure by mutableStateOf<FeatureAccess?>(null)
-    private var pendingVoiceEnable = false
     private var playbackState by mutableStateOf(EvidencePlaybackState())
     private var mediaPreviewState by mutableStateOf(EvidenceMediaPreviewState())
     private var foreground by mutableStateOf(false)
@@ -219,7 +215,6 @@ class MainActivity : FragmentActivity() {
 
     private val practice = com.bithead.shelter.services.speech.SafewordPractice()
     private val recognitionSuppressed: Boolean get() = walkthroughActive || practice.visible
-    private var restartListeningJob: Job? = null
     private var safewordWindowJob: Job? = null
     private var gestureRecognitionRestartJob: Job? = null
     private var safewordActivationJob: Job? = null
@@ -266,7 +261,7 @@ class MainActivity : FragmentActivity() {
         startupBusy = needsPipelineBarrier
         safewordState = loadSafeword()
         val preferences = getSharedPreferences("shelter_prefs", MODE_PRIVATE)
-        continuousPreference = preferences.getBoolean("listening", false)
+        if (preferences.contains("listening")) preferences.edit().remove("listening").apply()
         criticalGestures = preferences.getBoolean("critical_gestures", false)
         pauseAtFive = preferences.getBoolean("pause_at_five", true)
         power = readPowerPolicy()
@@ -291,7 +286,6 @@ class MainActivity : FragmentActivity() {
                 if (status.id != null) gestureDetector.stop()
                 else if (foreground && !recognitionSuppressed && gestureWakeMode && motionAllowed) gestureDetector.start()
                 if (status.id == null && status.result != null) {
-                    restartSafewordListening()
                     snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(status.result))
                     Recording.state.compareAndSet(status, com.bithead.shelter.services.RecordingState())
                 }
@@ -314,7 +308,6 @@ class MainActivity : FragmentActivity() {
                     onInterruptedAction = ::resolveInterrupted,
                     onInterruptedCapture = ::queueInterrupted,
                     speechStatus = speechStatus,
-                    speechAvailable = speechReady,
                     onUseSuggestedSafeword = { saveSafeword(it) },
                     onRefreshSpeech = { initSpeechRecognizer(checkModel = true) },
                     onDownloadSpeech = { downloadSpeechModel() },
@@ -375,9 +368,7 @@ class MainActivity : FragmentActivity() {
                     onMediaCaptured = { sealMedia(it) },
                     onVerifyChain = { verifyEvidenceChain() },
                     onUnlockVault = { unlockVault() },
-                    listening = listeningEnabled,
                     listeningActive = safewordListeningActive,
-                    onListeningChange = { updateListeningEnabled(it) },
                     gestureWakeMode = gestureWakeMode,
                     gestureWindowOpening = gestureWindowOpening,
                     gestureWindowSecondsRemaining = gestureWindowSecondsRemaining,
@@ -415,7 +406,6 @@ class MainActivity : FragmentActivity() {
                     if (needsStartupRecovery) recoverOrphanedEvidence()
                 } finally {
                     startupBusy = false
-                    restartSafewordListening()
                 }
             }
         }
@@ -446,7 +436,6 @@ class MainActivity : FragmentActivity() {
     private fun dismissAccess() {
         disclosure = null
         pendingGestureEnable = false
-        pendingVoiceEnable = false
     }
 
     private fun granted(access: FeatureAccess) = !access.supported || access.permissions.any {
@@ -455,7 +444,6 @@ class MainActivity : FragmentActivity() {
 
     private fun completeAccess(access: FeatureAccess, allowed: Boolean) {
         val gesture = pendingGestureEnable
-        val voice = pendingVoiceEnable
         dismissAccess()
         if (!allowed) {
             lifecycleScope.launch { snackbarHostState.showSnackbar("Permission declined. You can change access in Android settings.") }
@@ -465,7 +453,6 @@ class MainActivity : FragmentActivity() {
             FeatureAccess.AUDIO -> {
                 initSpeechRecognizer()
                 if (gesture) updateGestureWakeMode(true)
-                if (voice) updateListeningEnabled(true)
             }
             FeatureAccess.TRACK -> if (foreground) updateLocationTracking(true) else pendingTrackingEnable = true
             FeatureAccess.MAP -> refreshCommunityLocation()
@@ -740,7 +727,7 @@ class MainActivity : FragmentActivity() {
                     if (epoch != speechEpoch || !speechRequestInFlight) return
                     speechRequestInFlight = false
                     if (recognitionSuppressed || !foreground ||
-                        !ListeningPolicy.mayListen(listeningEnabled, gestureWakeMode, gestureWindowPending) || captureState != CaptureState.IDLE) {
+                        !ListeningPolicy.mayListen(gestureWakeMode, gestureWindowPending) || captureState != CaptureState.IDLE) {
                         speechRecognizer?.cancel()
                         return
                     }
@@ -777,13 +764,6 @@ class MainActivity : FragmentActivity() {
                                 snackbarHostState.showSnackbar(speechErrorMessage(error))
                             }
                         }
-                    } else if (captureState == CaptureState.IDLE) {
-                        if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                            restartSafewordListening()
-                        } else {
-                            speechReady = false
-                            speechStatus = speechErrorMessage(error)
-                        }
                     }
                 }
                 override fun onResults(results: Bundle?) {
@@ -795,14 +775,13 @@ class MainActivity : FragmentActivity() {
                     if (wasGestureWindow && !matched && !restartGestureRecognitionIfTimeRemains()) {
                         finishGestureWindow(cancelRecognizer = false)
                     }
-                    if (captureState == CaptureState.IDLE && !matched) restartSafewordListening()
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
         }
         if (recognizer is VoskSpeechEngine) {
-            if (!forMotionWindow && !checkModel && (!listeningEnabled && !gestureWakeMode || power.smsOnly)) {
+            if (!forMotionWindow && !checkModel && (!gestureWakeMode || power.smsOnly)) {
                 speechStatus = "Offline model selected. Check voice support to load it."
                 speechReady = true
                 return
@@ -814,7 +793,7 @@ class MainActivity : FragmentActivity() {
                     speechStatus = if (ready) "Vosk offline recognition ready. Check your saved phrase before use."
                         else "Offline model unavailable. Check storage or choose another speech language."
                     if (ready) resumeRequestedListening()
-                    else if (gestureWindowPending) finishGestureWindow(cancelRecognizer = false, resumeContinuous = false)
+                    else if (gestureWindowPending) finishGestureWindow(cancelRecognizer = false)
                 }
             }
         } else checkSpeechSupport(epoch)
@@ -902,7 +881,7 @@ class MainActivity : FragmentActivity() {
 
     private fun checkSafewordMatches(matches: ArrayList<String>?): Boolean {
         if (recognitionSuppressed || captureState != CaptureState.IDLE || !foreground || safewordActivationPending) return false
-        if (!ListeningPolicy.mayMatch(listeningEnabled, gestureWakeMode, gestureWindowPending,
+        if (!ListeningPolicy.mayMatch(gestureWakeMode, gestureWindowPending,
                 gestureWindowOpening, gestureWindowDeadlineMs, SystemClock.elapsedRealtime())) return false
         val matched = SafewordMatcher.matches(matches, safewordState)
         if (matched) queueEmergencyFromSafeword()
@@ -913,26 +892,19 @@ class MainActivity : FragmentActivity() {
         if (recognitionSuppressed || safewordActivationPending) return
         val confirmedInWindow = gestureWakeMode && gestureWindowPending
         safewordActivationPending = true
-        restartListeningJob?.cancel()
-        if (gestureWindowPending) finishGestureWindow(cancelRecognizer = true)
-        else {
-            speechRequestInFlight = false
-            safewordListeningActive = false
-            speechRecognizer?.cancel()
-        }
+        finishGestureWindow(cancelRecognizer = true)
         safewordActivationJob?.cancel()
         safewordActivationJob = lifecycleScope.launch {
             delay(200L)
             safewordActivationPending = false
             if (!recognitionSuppressed && foreground && captureState == CaptureState.IDLE &&
-                ListeningPolicy.mayActivate(listeningEnabled, gestureWakeMode, confirmedInWindow)) activateEmergency()
-            else restartSafewordListening()
+                ListeningPolicy.mayActivate(gestureWakeMode, confirmedInWindow)) activateEmergency()
         }
     }
 
     private fun startSafewordListening(): Boolean {
         if (power.smsOnly || recognitionSuppressed || captureState != CaptureState.IDLE || !foreground ||
-            !ListeningPolicy.mayListen(listeningEnabled, gestureWakeMode, gestureWindowPending) || !speechReady || speechRecognizer == null ||
+            !ListeningPolicy.mayListen(gestureWakeMode, gestureWindowPending) || !speechReady || speechRecognizer == null ||
             speechRequestInFlight || safewordListeningActive ||
             ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
         try {
@@ -962,7 +934,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         windowSeconds = power.listeningSeconds
-        // Recreate the recognizer so callbacks from continuous listening cannot enter this window.
+        // Recreate the recognizer so callbacks from a previous session cannot enter this window.
         initSpeechRecognizer(forMotionWindow = true)
         if (speechRecognizer == null) {
             finishGestureWindow(cancelRecognizer = true)
@@ -971,6 +943,8 @@ class MainActivity : FragmentActivity() {
             }
             return
         }
+        // A synchronous ready callback may already have installed the countdown.
+        if (!gestureWindowOpening) return
         safewordWindowJob?.cancel()
         safewordWindowJob = lifecycleScope.launch {
             delay(GESTURE_READY_TIMEOUT_MS)
@@ -1012,7 +986,7 @@ class MainActivity : FragmentActivity() {
         return true
     }
 
-    private fun finishGestureWindow(cancelRecognizer: Boolean, resumeContinuous: Boolean = true) {
+    private fun finishGestureWindow(cancelRecognizer: Boolean) {
         val wasPending = gestureWindowPending
         gestureWindowPending = false
         gestureWindowOpening = false
@@ -1026,20 +1000,18 @@ class MainActivity : FragmentActivity() {
         gestureRecognitionRestartJob = null
         if (cancelRecognizer) speechRecognizer?.cancel()
         if (wasPending) {
-            // Reject late window results even if continuous acoustic listening is enabled.
+            // Reject results arriving after the window closes.
             speechEpoch++
             speechRecognizer?.destroy()
             speechRecognizer = null
             speechReady = false
-            if (resumeContinuous) restartSafewordListening()
         }
     }
 
     private fun cancelSafewordSession() {
-        restartListeningJob?.cancel()
         safewordActivationJob?.cancel()
         safewordActivationPending = false
-        finishGestureWindow(cancelRecognizer = true, resumeContinuous = false)
+        finishGestureWindow(cancelRecognizer = true)
     }
 
     private fun resumeRequestedListening() {
@@ -1047,42 +1019,6 @@ class MainActivity : FragmentActivity() {
             if (!startSafewordListening() && !speechRequestInFlight && !safewordListeningActive) {
                 finishGestureWindow(cancelRecognizer = true)
             }
-        } else restartSafewordListening()
-    }
-
-    private fun restartSafewordListening() {
-        restartListeningJob?.cancel()
-        if (recognitionSuppressed || !foreground || captureState != CaptureState.IDLE ||
-            gestureWindowPending || safewordActivationPending) return
-        if (power.smsOnly) return
-        if (speechRecognizer == null && (listeningEnabled || gestureWakeMode)) {
-            initSpeechRecognizer()
-            return
-        }
-        if (listeningEnabled) {
-            restartListeningJob = lifecycleScope.launch { delay(1000); startSafewordListening() }
-        }
-    }
-
-    private fun updateListeningEnabled(enabled: Boolean) {
-        if (enabled && power != PowerPolicy.NORMAL) return
-        if (enabled && speechRecognizer == null) initSpeechRecognizer()
-        if (enabled && (speechRecognizer == null ||
-                ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)) {
-            lifecycleScope.launch { snackbarHostState.showSnackbar("Enable microphone access and a speech recognition service to listen for your safeword") }
-            if (!granted(FeatureAccess.AUDIO)) {
-                pendingVoiceEnable = true
-                disclosure = FeatureAccess.AUDIO
-            }
-            return
-        }
-        continuousPreference = enabled
-        getSharedPreferences("shelter_prefs", MODE_PRIVATE).edit()
-            .putBoolean("listening", enabled)
-            .apply()
-        if (!gestureWindowPending && !safewordActivationPending) {
-            cancelSafewordSession()
-            if (enabled) restartSafewordListening()
         }
     }
 
@@ -1116,7 +1052,6 @@ class MainActivity : FragmentActivity() {
             .putBoolean("gesture_wake_mode", enabled)
             .apply()
         if (!enabled && gestureWindowPending) cancelSafewordSession()
-        if (!gestureWindowPending) restartSafewordListening()
     }
 
     override fun onResume() {
@@ -1142,7 +1077,6 @@ class MainActivity : FragmentActivity() {
                 .apply()
             lifecycleScope.launch { snackbarHostState.showSnackbar(gestureDetector.unavailableReason) }
         }
-        restartSafewordListening()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -1293,7 +1227,6 @@ class MainActivity : FragmentActivity() {
             cancelSafewordSession()
         } else if (foreground) {
             if (gestureWakeMode && motionAllowed) gestureDetector.start()
-            restartSafewordListening()
         }
     }
 

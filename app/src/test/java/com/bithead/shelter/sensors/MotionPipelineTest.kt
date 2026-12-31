@@ -13,17 +13,17 @@ class MotionPipelineTest {
         assertFalse(gate.add(frame(2_020, 40f))) // no preceding freefall or rotational shock
     }
 
-    @Test fun dropRequiresSixtyMillisecondsOfFreefallAndTimelyImpact() {
+    @Test fun dropRequiresSustainedFreefallAndPromptHardImpact() {
         val gate = MotionAnomalyGate()
-        for (ms in 0L..60L step 20) assertFalse(gate.add(frame(ms, 0f)))
-        assertTrue(gate.add(frame(80, 40f)))
+        for (ms in 0L..120L step 20) assertFalse(gate.add(frame(ms, 0f)))
+        assertTrue(gate.add(frame(140, 45f)))
         gate.reset()
-        for (ms in 0L..40L step 20) assertFalse(gate.add(frame(ms, 0f)))
-        assertFalse(gate.add(frame(60, 40f)))
+        for (ms in 0L..100L step 20) assertFalse(gate.add(frame(ms, 0f)))
+        assertFalse(gate.add(frame(120, 45f)))
         gate.reset()
-        for (ms in 0L..60L step 20) gate.add(frame(ms, 0f))
-        for (ms in 80L..680L step 20) gate.add(frame(ms))
-        assertFalse(gate.add(frame(700, 40f)))
+        for (ms in 0L..120L step 20) gate.add(frame(ms, 0f))
+        for (ms in 140L..680L step 20) gate.add(frame(ms))
+        assertFalse(gate.add(frame(700, 45f)))
     }
 
     @Test fun snatchNeedsJerkAndRotationTogether() {
@@ -37,7 +37,8 @@ class MotionPipelineTest {
     @Test fun windowHasExactPreAndPostHistoryAndNoDuplicateTrigger() {
         val windows = mutableListOf<List<ImuFrame>>()
         val pipeline = MotionWindowPipeline { windows.add(it) }
-        for (ms in 0L..1_480L step 20) pipeline.add(frame(ms))
+        for (ms in 0L..1_460L step 20) pipeline.add(frame(ms))
+        pipeline.add(frame(1_480, 12f, 7f))
         pipeline.add(frame(1_500, 25f, 7f))
         for (ms in 1_520L..1_980L step 20) pipeline.add(frame(ms))
         assertTrue(windows.isEmpty())

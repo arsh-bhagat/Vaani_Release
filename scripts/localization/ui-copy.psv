@@ -324,7 +324,7 @@ Preview: no alert was sent. Opening this preview does not reserve a place or not
 Interface language|इंटरफ़ेस की भाषा|इंटरफेसची भाषा
 Choose the language used throughout VAANI.|VAANI में इस्तेमाल होने वाली भाषा चुनें।|VAANI मध्ये वापरायची भाषा निवडा.
 Changing interface language does not change speech recognition, your safeword or saved notes.|इंटरफ़ेस की भाषा बदलने से वाक् पहचान, आपका सुरक्षा शब्द या सहेजे गए नोट्स नहीं बदलते।|इंटरफेसची भाषा बदलल्याने आवाज ओळख, तुमचा सुरक्षितता शब्द किंवा जतन केलेल्या नोंदी बदलत नाहीत.
-Speech language only changes voice recognition and phrase suggestions. Interface language is set separately above.|वाक् पहचान की भाषा केवल आवाज़ पहचानने और सुझाए गए वाक्यांशों को बदलती है। इंटरफ़ेस की भाषा ऊपर अलग से चुनें।|आवाज ओळखीची भाषा केवळ आवाज ओळख आणि सुचवलेली वाक्ये बदलते. इंटरफेसची भाषा वर स्वतंत्रपणे निवडा.
+Speech language changes voice recognition and phrase suggestions only.|बोली की भाषा केवल आवाज़ की पहचान और सुझाए गए वाक्यांश बदलती है।|बोलण्याची भाषा फक्त आवाज ओळख आणि सुचवलेले वाक्यांश बदलते.
 Vaani|वाणी|वाणी
 Vault|तिजोरी|तिजोरी
 Community|समुदाय|समुदाय
@@ -400,19 +400,13 @@ Sealing evidence…|साक्ष्य सुरक्षित कर रह
 STOP & SEAL EVIDENCE|रोकें और साक्ष्य सुरक्षित करें|थांबवा आणि पुरावा सुरक्षित करा
 No trusted contacts configured. Add them in Settings for emergency SMS.|कोई विश्वसनीय संपर्क नहीं जोड़ा गया। आपातकालीन SMS के लिए सेटिंग्स में संपर्क जोड़ें।|विश्वासू संपर्क जोडलेले नाहीत. आपत्कालीन SMS साठी सेटिंग्जमध्ये संपर्क जोडा.
 %1$s trusted contacts configured. SMS requires permission and cellular service.|%1$s विश्वसनीय संपर्क जोड़े गए हैं। SMS के लिए अनुमति और मोबाइल सेवा ज़रूरी है।|%1$s विश्वासू संपर्क जोडले आहेत. SMS साठी परवानगी आणि मोबाइल सेवा आवश्यक आहे.
-02 / Acoustic trigger|02 / आवाज़ से सक्रियण|02 / आवाजाने सक्रियकरण
 Voice unavailable — check Voice recognition in Settings|वाक् पहचान उपलब्ध नहीं — सेटिंग्स में वाक् पहचान जाँचें|आवाज ओळख उपलब्ध नाही — सेटिंग्जमधील आवाज ओळख तपासा
 Opening microphone…|माइक्रोफ़ोन चालू कर रहे हैं…|मायक्रोफोन सुरू करत आहे…
 Microphone listening|माइक्रोफ़ोन सुन रहा है|मायक्रोफोन ऐकत आहे
 Monitoring motion|हलचल की निगरानी जारी है|हालचालीवर लक्ष ठेवत आहे
 Microphone paused|माइक्रोफ़ोन रुका हुआ है|मायक्रोफोन थांबवला आहे
-Continuous acoustic trigger|लगातार आवाज़ से सक्रियण|सतत आवाजाने सक्रियकरण
 Edit safeword|सुरक्षा शब्द संपादित करें|सुरक्षितता शब्द संपादित करा
 Listening window: %1$ss remaining|सुनने का समय: %1$s सेकंड बाकी|ऐकण्याचा कालावधी: %1$s सेकंद बाकी
-Motion armed / continuous acoustic trigger off|हलचल पहचान तैयार / लगातार आवाज़ ट्रिगर बंद|हालचाल ओळख सज्ज / सतत आवाज ट्रिगर बंद
-Motion and continuous acoustic triggers enabled|हलचल और लगातार आवाज़ ट्रिगर चालू हैं|हालचाल आणि सतत आवाज ट्रिगर सुरू आहेत
-Continuous listening while app is foregrounded|ऐप सामने खुला रहने पर लगातार सुनता है|ॲप समोर उघडे असताना सतत ऐकते
-Acoustic trigger and motion confirmation are off|आवाज़ ट्रिगर और हलचल की पुष्टि बंद हैं|आवाज ट्रिगर आणि हालचाल पुष्टी बंद आहेत
 03 / Response resources|03 / सहायता संसाधन|03 / प्रतिसाद संसाधने
 Public resources|सार्वजनिक संसाधन|सार्वजनिक संसाधने
 Police & support networks|पुलिस और सहायता नेटवर्क|पोलीस आणि मदत जाळे
@@ -449,9 +443,7 @@ Protection preferences|सुरक्षा प्राथमिकताए�
 Local capture • notes disguise|डिवाइस पर रिकॉर्डिंग • नोट्स का छद्म रूप|उपकरणावर रेकॉर्डिंग • नोंदींचे छद्म रूप
 Enabled|चालू|सुरू
 Paused|रुका हुआ|थांबवलेले
-ACOUSTIC TRIGGER|आवाज़ से सक्रियण|आवाजाने सक्रियकरण
 Current safeword phrase|मौजूदा सुरक्षा शब्द|सध्याचा सुरक्षितता शब्द
-Turning this off stops continuous listening. Motion confirmation stays independently armed and can still listen for your safeword for 15 seconds.|इसे बंद करने से लगातार सुनना बंद हो जाता है। हलचल की पुष्टि अलग से तैयार रहती है और 15 सेकंड तक आपका सुरक्षा शब्द सुन सकती है।|हे बंद केल्याने सतत ऐकणे थांबते. हालचाल पुष्टी स्वतंत्रपणे सज्ज राहते आणि 15 सेकंद तुमचा सुरक्षितता शब्द ऐकू शकते.
 Motion confirmation (15s window)|हलचल की पुष्टि (15 सेकंड का समय)|हालचाल पुष्टी (15 सेकंदांचा कालावधी)
 Motion confirmation|हलचल की पुष्टि|हालचाल पुष्टी
 Uses accelerometer and gyroscope rules; no trained model is needed. A possible drop or snatch opens a 15-second safeword window while VAANI or Notes is open in the foreground. No safeword means no alert.|यह एक्सेलेरोमीटर और जाइरोस्कोप के नियमों का उपयोग करता है; प्रशिक्षित मॉडल की ज़रूरत नहीं। VAANI या नोट्स सामने खुला होने पर संभावित गिरने या छीने जाने से सुरक्षा शब्द सुनने का 15 सेकंड का समय शुरू होता है। सुरक्षा शब्द के बिना अलर्ट नहीं जाता।|हे ॲक्सेलरोमीटर आणि जायरोस्कोपचे नियम वापरते; प्रशिक्षित मॉडेलची गरज नाही. VAANI किंवा नोंदी समोर उघडे असताना फोन पडल्याची किंवा हिसकावल्याची शक्यता आढळल्यास सुरक्षितता शब्द ऐकण्यासाठी 15 सेकंद मिळतात. सुरक्षितता शब्दाशिवाय सूचना जात नाही.
@@ -517,7 +509,6 @@ Two motion events 5–15 seconds apart send SOS without voice|5–15 सेक�
 Requires motion mode. Accidental movements can send real SMS and your permitted location.|मोशन मोड आवश्यक है। अनचाही हलचल भी असली SMS और अनुमति वाला स्थान भेज सकती है।|हालचाल मोड आवश्यक आहे. चुकून झालेल्या हालचालींनी खरा SMS व परवानगी दिलेले स्थान जाऊ शकते.
 Enable two-motion SOS at 10% or less|10% या कम पर दो हलचलों वाला SOS चालू करें|10% किंवा कमी असल्यास दोन हालचालींचा SOS सुरू करा
 Pause motion at 5% or less|5% या कम पर हलचल जाँच रोकें|5% किंवा कमी असल्यास हालचाल तपासणी थांबवा
-Continuous listening pauses in power saving modes.|बिजली बचत मोड में लगातार सुनना रुकता है।|वीज बचत मोडमध्ये सतत ऐकणे थांबते.
 Motion checks for your safeword for up to 15 seconds above 10% battery.|10% से अधिक बैटरी पर हलचल के बाद अधिकतम 15 सेकंड तक सेफ़वर्ड सुना जाता है।|10% पेक्षा जास्त बॅटरी असल्यास हालचालीनंतर 15 सेकंदांपर्यंत सुरक्षित शब्द ऐकला जातो.
 Starting recorder|रिकॉर्डर शुरू हो रहा है|रेकॉर्डर सुरू होत आहे
 Low battery • SMS only|कम बैटरी • केवल SMS|कमी बॅटरी • फक्त SMS
@@ -569,7 +560,6 @@ Show my location|मेरा स्थान दिखाएँ|माझे �
 Lock and exit|लॉक करके बाहर जाएँ|लॉक करून बाहेर पडा
 Locks private details and leaves VAANI. Active recording and armed services continue.|निजी जानकारी लॉक करके VAANI से बाहर जाएँ। चालू रिकॉर्डिंग और सक्रिय सेवाएँ चलती रहेंगी।|खासगी तपशील लॉक करून VAANI मधून बाहेर पडा. सुरू असलेले ध्वनिमुद्रण आणि सक्रिय सेवा सुरू राहतील.
 SMS goes to trusted contacts only. VAANI does not dispatch emergency services.|SMS केवल विश्वसनीय संपर्कों को जाता है। VAANI आपात सेवाएँ नहीं भेजता।|SMS केवळ विश्वासू संपर्कांना जातो. VAANI आपत्कालीन सेवा पाठवत नाही.
-Map tiles use OpenStreetMap. No live risk or responder data is available.|नक्शा OpenStreetMap से आता है। जोखिम या बचाव दल की लाइव जानकारी नहीं है।|नकाशा OpenStreetMap वरून येतो. जोखीम किंवा बचाव पथकाची थेट माहिती उपलब्ध नाही.
 Permission declined. You can change access in Android settings.|अनुमति नहीं मिली। Android सेटिंग में बदल सकते हैं।|परवानगी मिळाली नाही. Android सेटिंग्जमध्ये बदलू शकता.
 VAANI uses the microphone for voice triggers, practice and SOS audio. SOS audio can continue while locked and is encrypted on this device. SMS can work without it.|VAANI वाणी पहचान, अभ्यास और SOS रिकॉर्डिंग के लिए माइक्रोफ़ोन इस्तेमाल करता है। लॉक पर भी रिकॉर्डिंग जारी रह सकती है और इसी फ़ोन पर एन्क्रिप्ट होती है। इसके बिना भी SMS चल सकता है।|VAANI वाणी ओळख, सराव आणि SOS ध्वनिमुद्रणासाठी मायक्रोफोन वापरते. लॉक असतानाही ध्वनिमुद्रण सुरू राहू शकते आणि याच फोनवर एन्क्रिप्ट होते. याशिवायही SMS चालू शकतो.
 Each manual or automatic SOS attempts one SMS to each trusted contact. It may include a recent location if sharing is on. Carrier charges may apply. No emergency service is contacted.|हर मैनुअल या स्वचालित SOS हर विश्वसनीय संपर्क को एक SMS भेजने की कोशिश करता है। साझाकरण चालू हो तो हाल का स्थान जुड़ सकता है। शुल्क लग सकता है। आपात सेवाओं को संदेश नहीं जाता।|प्रत्येक स्वतः दिलेला किंवा स्वयंचलित SOS प्रत्येक विश्वासू संपर्काला एक SMS पाठवण्याचा प्रयत्न करतो. शेअरिंग सुरू असल्यास अलीकडील स्थान जोडले जाऊ शकते. शुल्क लागू शकते. आपत्कालीन सेवांना संदेश जात नाही.

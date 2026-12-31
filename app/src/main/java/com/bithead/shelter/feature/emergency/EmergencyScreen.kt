@@ -36,7 +36,7 @@ internal fun EmergencyScreen(
     recordingSeconds: Int, recordingStarted: Boolean, emergency: Boolean,
     isSealing: Boolean, mediaBusy: Boolean, phraseSet: Boolean, alertMessage: String?,
     listeningActive: Boolean, gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
-    onTrigger: () -> Unit, settings: () -> Unit, allowMic: () -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
+    onTrigger: () -> Unit, contacts: () -> Unit, settings: () -> Unit, allowMic: () -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
     trustedContactCount: Int, openCamera: () -> Unit, activeIncidentId: String?,
     locationTracking: Boolean, statuses: List<ContactAlertStatus>
 ) {
@@ -111,7 +111,7 @@ internal fun EmergencyScreen(
                             })
                             if (canText) Caption("Delivery depends on your SIM and signal.")
                             if (!canText) {
-                                TextButton(onClick = settings) { Text(uiText("Location & contacts")) }
+                                TextButton(onClick = contacts) { Text(uiText("Trusted contacts")) }
                             }
                             if (!audio && !power.smsOnly) {
                                 TextButton(onClick = allowMic) { Text(uiText("Allow microphone")) }
