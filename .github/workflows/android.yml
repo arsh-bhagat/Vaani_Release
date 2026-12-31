@@ -1,0 +1,42 @@
+name: Android checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Prepare JDK 21 and Android SDK
+        shell: bash
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+          test -x gradlew
+          echo '2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
+      - name: Check UI copy, walkthrough and map
+        run: |
+          python3 scripts/localization/check_copy.py
+          python3 scripts/check-walkthrough.py
+          node scripts/check-map.cjs
+      - name: Validate locks, compile debug and run unit tests and lint
+        run: ./gradlew --no-daemon :app:resolveAppLocks :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest :app:lintDebug
+      - name: Inspect unsigned release and generated Room schema
+        run: |
+          ./gradlew --no-daemon :app:bundleRelease
+          python3 scripts/inspect-play.py
+          test -z "$(git status --porcelain -- app/schemas app/gradle.lockfile)"
+          javac -d "$RUNNER_TEMP" scripts/SignUpload.java
