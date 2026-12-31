@@ -2,6 +2,10 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 3B — privacy and Play review
+
+Read the [privacy policy](app/src/main/assets/privacy.md) in Settings without unlocking the vault. See the [Data safety worksheet](docs/data-safety.md) and [submission packet](docs/play-submission.md) for remaining publisher decisions and review evidence.
+
 ## Batch 3A — release engineering
 
 * Room 2.6.1 now generates the database and DAO with KSP. Keep the schema history in `app/schemas`. The version 3 identity matches the previously checked-in implementation. Existing databases still follow the 1 → 2 → 3 path. The new instrumented migration checks use synthetic rows and media bytes, and still need device execution.

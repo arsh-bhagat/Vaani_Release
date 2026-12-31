@@ -55,6 +55,7 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
     var contactNumber by remember(unlocked) { mutableStateOf("") }
     LazyColumn(modifier = Modifier.testTag("settings_list"), state = LocalWalkthrough.current?.lists?.get(4) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item(key = "ui_language") { UiLanguageSettingsCard(tourEnabled) }
+        item(key = "privacy") { PrivacyPolicy() }
         item(key = "language") { SpeechSettingsCard(safeword, speechStatus, onUseSuggestedSafeword,
             onRefreshSpeech, onDownloadSpeech, tourEnabled) }
         item(key = "help") { Panel(Modifier.featureTarget(FeatureHelp.REPLAY)) {
