@@ -18,7 +18,7 @@
     <string name="tour_busy">रेकॉर्डिंग किंवा सुरक्षित करण्याची प्रक्रिया पूर्ण झाल्यानंतर उपलब्ध होईल.</string>
     <string name="tour_choose_feature">सुविधेबद्दल जाणून घ्या</string>
     <string name="feature_navigation_title">ॲपमध्ये मार्ग शोधा</string>
-    <string name="feature_navigation_body">वाणी, तिजोरी, समुदाय, मदत आणि सेटिंग्ज उघडण्यासाठी टॅब वापरा.</string>
+    <string name="feature_navigation_body">SOS, तिजोरी, नकाशा, मदत आणि सेटिंग्ज उघडण्यासाठी टॅब वापरा.</string>
     <string name="feature_safeword_title">सुरक्षितता शब्दाचे संरक्षण</string>
     <string name="feature_safeword_body">तुमचा सक्रियकरण वाक्यांश निवडा आणि ॲप समोर उघडे असताना सतत ऐकणे सुरू करा. हे बंद केल्याने हालचाल पुष्टी किंवा तिचा 15 सेकंदांचा सुरक्षितता शब्द कालावधी बंद होत नाही. ऑफलाइन ओळख तुमच्या उपकरणावर अवलंबून असते.</string>
     <string name="feature_alert_title">रेकॉर्ड करा आणि कळवा</string>

@@ -18,7 +18,7 @@
     <string name="tour_busy">रिकॉर्डिंग या सुरक्षित करने की प्रक्रिया पूरी होने के बाद उपलब्ध होगा।</string>
     <string name="tour_choose_feature">किसी सुविधा के बारे में जानें</string>
     <string name="feature_navigation_title">ऐप में कहाँ जाएँ</string>
-    <string name="feature_navigation_body">वाणी, तिजोरी, समुदाय, सहायता और सेटिंग्स खोलने के लिए टैब इस्तेमाल करें।</string>
+    <string name="feature_navigation_body">SOS, तिजोरी, नक्शा, सहायता और सेटिंग्स खोलने के लिए टैब इस्तेमाल करें।</string>
     <string name="feature_safeword_title">सुरक्षा शब्द से सुरक्षा</string>
     <string name="feature_safeword_body">अपना ट्रिगर वाक्यांश चुनें और ऐप सामने खुला होने पर लगातार सुनना चालू करें। इसे बंद करने से हलचल की पुष्टि या उसका 15 सेकंड का सुरक्षा शब्द समय बंद नहीं होता। ऑफ़लाइन पहचान आपके डिवाइस पर निर्भर करती है।</string>
     <string name="feature_alert_title">रिकॉर्ड करें और सूचित करें</string>

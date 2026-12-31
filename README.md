@@ -2,6 +2,14 @@
 
 Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
 
+## Batch 4A — SOS dashboard
+
+The SOS tab distinguishes text setup, microphone access, active screen-off monitoring and location sharing. The gold control adapts to the available actions. Hold for two seconds or use the accessibility activation and confirmation. The latest text summary is per recipient and hides identities. Sent does not guarantee delivery. The recorder shows an elapsed incident timer only after startup is confirmed.
+
+Settings opens with trusted contacts and location. Authenticate in Settings before viewing, practicing or replacing a safeword. Lock and exit hides private details and leaves ongoing services running. A manual SOS remains independent of unlocking.
+
+For device review, check the [interface decision table](docs/interface-review.md) with synthetic contacts, consent and a dedicated test SIM. Include TalkBack confirmation and cancellation, large fonts, Hindi and Marathi, and backgrounding while the phrase editor is visible.
+
 ## Batch 3B — privacy and Play review
 
 Read the [privacy policy](app/src/main/assets/privacy.md) in Settings without unlocking the vault. See the [Data safety worksheet](docs/data-safety.md) and [submission packet](docs/play-submission.md) for remaining publisher decisions and review evidence.
@@ -44,7 +52,7 @@ The release targets API 36 with Android Gradle Plugin 8.10.1 and Gradle 8.11.1. 
 
 ## Batch 2A.3B — safeword practice and trigger rules
 
-Use **Settings → Acoustic trigger → Practice safeword** with more than 10% battery and screen-off monitoring stopped. Press **Start practice**, wait for the microphone indicator, then say your saved phrase. The dialog shows whether the phrase matched. It uses the selected foreground speech engine. Keep **Use on-device speech only** enabled for offline practice.
+Use **Settings → Acoustic trigger → Unlock vault → Practice safeword** with more than 10% battery and screen-off monitoring stopped. Press **Start practice**, wait for the microphone indicator, then say your saved phrase. The dialog shows whether the phrase matched. It uses the selected foreground speech engine. Keep **Use on-device speech only** enabled for offline practice.
 
 * The practice listener has no alert or evidence actions. Automatic triggers are paused for the entire dialog, including after a result. Close the dialog to resume your configured foreground protection. Leaving the app ends practice. Re-arm screen-off monitoring separately if needed.
 * Each attempt has a 15-second limit, or 8 seconds in power saving, including microphone setup. A battery mode change cancels the current attempt. If audio fails, check the microphone permission and close competing audio apps. Use **Check voice support** to retry after a persistent speech error.

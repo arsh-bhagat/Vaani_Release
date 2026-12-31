@@ -577,3 +577,38 @@ VAANI collects location while SOS sharing is on, even when the screen is off or 
 Show your location on the map once. Map tiles are requested from OpenStreetMap and may reveal the area viewed. This does not start SOS sharing.|नक्शे पर एक बार अपना स्थान दिखाएँ। OpenStreetMap को देखे गए क्षेत्र का पता चल सकता है। SOS साझाकरण शुरू नहीं होगा।|नकाशावर एकदा आपले स्थान दाखवा. OpenStreetMap ला पाहिलेला परिसर कळू शकतो. SOS शेअरिंग सुरू होणार नाही.
 Show ongoing recording, motion and location notifications with controls to stop protection. These can identify VAANI on your lock screen.|रिकॉर्डिंग, गति और स्थान की सूचनाएँ और रोकने के विकल्प दिखाएँ। लॉक स्क्रीन पर VAANI का नाम दिख सकता है।|ध्वनिमुद्रण, हालचाल आणि स्थानाच्या सूचना व थांबवण्याचे पर्याय दाखवा. लॉक स्क्रीनवर VAANI चे नाव दिसू शकते.
 Privacy policy|गोपनीयता नीति|गोपनीयता धोरण
+Unlock to view, practice or change your safeword|सुरक्षा शब्द देखने, अभ्यास करने या बदलने के लिए अनलॉक करें|सुरक्षितता शब्द पाहण्यासाठी, सरावासाठी किंवा बदलण्यासाठी अनलॉक करा
+Setup incomplete|सेटअप अधूरा है|सेटअप अपूर्ण आहे
+SMS only|केवल SMS|फक्त SMS
+SOS configured|SOS सेटअप पूरा है|SOS सेटअप पूर्ण आहे
+Hold 2s for SOS|SOS के लिए 2 सेकंड दबाएँ|SOS साठी 2 सेकंद दाबा
+Hold 2s for SMS only|केवल SMS के लिए 2 सेकंड दबाएँ|फक्त SMS साठी 2 सेकंद दाबा
+Hold 2s to record|रिकॉर्ड करने के लिए 2 सेकंड दबाएँ|रेकॉर्ड करण्यासाठी 2 सेकंद दाबा
+No trusted contacts|कोई विश्वसनीय संपर्क नहीं|विश्वासू संपर्क नाहीत
+Contacts: %1$s|संपर्क: %1$s|संपर्क: %1$s
+Stop & seal audio|ऑडियो रोकें और सुरक्षित करें|ऑडिओ थांबवा व सुरक्षित करा
+Stop recording|रिकॉर्डिंग रोकें|रेकॉर्डिंग थांबवा
+No text will be sent. Check emergency SMS setup.|संदेश नहीं जाएगा। आपातकालीन SMS सेटिंग देखें।|संदेश जाणार नाही. आपत्कालीन SMS सेटिंग्ज तपासा.
+VAANI will try to text your contacts and record audio.|वाणी संपर्कों को SMS भेजने और ऑडियो रिकॉर्ड करने का प्रयास करेगी।|वाणी संपर्कांना SMS पाठवण्याचा आणि ऑडिओ रेकॉर्ड करण्याचा प्रयत्न करेल.
+Delivery depends on your SIM and signal.|संदेश पहुँचना SIM और नेटवर्क पर निर्भर है।|संदेश पोहोचणे SIM आणि नेटवर्कवर अवलंबून आहे.
+Open dialer|डायलर खोलें|डायलर उघडा
+Latest SMS attempt|पिछला SMS प्रयास|मागील SMS प्रयत्न
+Protection|सुरक्षा|संरक्षण
+Emergency SMS|आपातकालीन SMS|आपत्कालीन SMS
+Microphone|माइक्रोफ़ोन|मायक्रोफोन
+Permission needed|अनुमति चाहिए|परवानगी आवश्यक
+Listening|सुन रहा है|ऐकत आहे
+Starting|शुरू हो रहा है|सुरू होत आहे
+Allowed|अनुमति है|परवानगी आहे
+SOS location|SOS स्थान|SOS स्थान
+Off|बंद|बंद
+Screen-off motion|स्क्रीन बंद होने पर गति|स्क्रीन बंद असताना हालचाल
+Two-motion SOS|दो हलचलों पर SOS|दोन हालचालींवर SOS
+Armed|सक्रिय|सक्रिय
+Set • Hidden|सेट है • छिपा है|सेट आहे • लपवलेला
+Missing|सेट नहीं है|सेट नाही
+Delivered|पहुँचे|पोहोचले
+Sent|भेजे|पाठवले
+Pending|लंबित|प्रलंबित
+Failed|विफल|अयशस्वी
+Confirm activation|सक्रिय करने की पुष्टि करें|सक्रिय करण्याची पुष्टी करा

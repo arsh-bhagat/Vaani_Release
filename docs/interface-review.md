@@ -1,12 +1,12 @@
 # VAANI Android interface review
 
-Reviewed the Compose source on the release branch and compared it with the original design references. This is a design assessment. Device screenshots, usability, accessibility and emergency behavior still need verification.
+Pre-implementation assessment. Reviewed the Compose source on the release branch and compared it with the original design references. This is a design assessment. Device screenshots, usability, accessibility and emergency behavior still need verification.
 
 ## Keep the identity
 
 Use the release theme in `ui/theme` as the reference. Keep the charcoal canvas (#0D0D0F), bone text (#E8E6E0), gold (#ECC246), 4 dp corners, Space Grotesk headings and restrained JetBrains Mono labels. Keep the two-second hold and haptic progress. Reserve crimson for active recording, urgent failure or destructive actions. Always pair color with text. The older light mockups include capabilities absent from release, so keep them out of store screenshots.
 
-## Next UI batch
+## Batch 4A design goals
 
 1. **Make the first screen truthful.** In `ui/VaaniApp.kt`, replace the static Armed Operations title with a neutral SOS title. In `feature/emergency/EmergencyScreen.kt`, show exactly what the next hold can do. Use separate states for SMS eligibility, recording and actual screen-off monitoring. A saved preference is insufficient evidence that a service is running. Keep one stable location for the hold action. Put setup shortcuts below it.
 2. **Protect the phrase.** Emergency and Settings currently show the saved safeword. Display Set or Missing. Require authentication before revealing or replacing it, including suggested phrases and practice screens. Clear any reveal state on background, lock and exit. Remove the phrase from accessibility descriptions while hidden. Keep manual SOS immediately accessible.

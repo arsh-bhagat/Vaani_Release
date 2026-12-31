@@ -331,6 +331,7 @@ class MainActivity : FragmentActivity() {
                     alertMessage = emergencyModel.message(smsStatuses),
                     isEmergency = recording.id != null && !recording.sealing,
                     isSealing = startupBusy || recording.sealing,
+                    mediaBusy = mediaSealsPending > 0,
                     safeword = safewordState,
                     mapLat = communityLat,
                     mapLng = communityLng,
@@ -344,7 +345,7 @@ class MainActivity : FragmentActivity() {
                         if (stopIncident == null) activateEmergency()
                         else if (stopIncident == Recording.state.value.id) EmergencyRecordingService.stop(this)
                     },
-                    onEditSafeword = { showSafewordDialog = true },
+                    onEditSafeword = { if (vaultUnlocked) showSafewordDialog = true },
                     playbackState = playbackState,
                     onPlaybackToggle = { toggleEvidencePlayback(it) },
                     onPlaybackStop = { stopEvidencePlayback() },
@@ -365,7 +366,7 @@ class MainActivity : FragmentActivity() {
                     onRequestSmsPermission = { disclosure = FeatureAccess.SMS },
                     onAudioAccess = { disclosure = FeatureAccess.AUDIO },
                     onNotificationAccess = { disclosure = FeatureAccess.NOTIFY },
-                    onLockVault = { stopEvidencePlayback(); closeMediaPreview(); vaultUnlocked = false },
+                    onLockVault = { showSafewordDialog = false; stopEvidencePlayback(); closeMediaPreview(); vaultUnlocked = false },
                     onVaultHidden = { stopEvidencePlayback(); closeMediaPreview() },
                     onQuickExit = { moveTaskToBack(true) },
                     onImportMedia = { mediaPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
@@ -393,13 +394,13 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
-                practice.message?.let { message ->
+                if (vaultUnlocked) practice.message?.let { message ->
                     com.bithead.shelter.ui.components.SafewordPracticeDialog(
                         message, safewordState, practice.listening || power.smsOnly, SpeechPreferences.offlineSpeechOnly.value,
                         ::startPractice, ::closePractice
                     )
                 }
-                if (showSafewordDialog) {
+                if (vaultUnlocked && showSafewordDialog) {
                     SafewordDialog(
                         current = safewordState,
                         onDismiss = { showSafewordDialog = false },
@@ -434,6 +435,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun saveSafeword(newWord: String) {
+        if (!vaultUnlocked) return
         if (!SafewordMatcher.valid(newWord)) return
         cancelSafewordSession()
         safewordState = newWord.trim()
@@ -674,6 +676,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun openPractice() {
+        if (!vaultUnlocked) return
         refreshPower()
         if (!foreground || recognitionSuppressed || power.smsOnly || ScreenOffSession.active.value ||
             captureState != CaptureState.IDLE || safewordActivationPending || gestureWindowPending) return
@@ -1304,6 +1307,7 @@ class MainActivity : FragmentActivity() {
         unregisterReceiver(batteryReceiver)
         criticalGate.reset()
         foreground = false
+        showSafewordDialog = false
         practice.finish()
         ScreenOffSession.practicing = false
         gestureDetector.stop()

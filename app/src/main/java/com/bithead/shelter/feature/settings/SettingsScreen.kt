@@ -53,10 +53,46 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
     val context = LocalContext.current
     var contactName by remember(unlocked) { mutableStateOf("") }
     var contactNumber by remember(unlocked) { mutableStateOf("") }
-    LazyColumn(modifier = Modifier.testTag("settings_list"), state = LocalWalkthrough.current?.lists?.get(4) ?: rememberLazyListState(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(modifier = Modifier.testTag("settings_list"), state = LocalWalkthrough.current?.lists?.get(4) ?: rememberLazyListState(), contentPadding = PaddingValues(SafetySpacing.page), verticalArrangement = Arrangement.spacedBy(SafetySpacing.section)) {
+        item(key = "contacts") {
+            Panel(Modifier.featureTarget(FeatureHelp.CONTACTS)) {
+                Heading("Trusted contacts")
+                FeatureHelpLink(FeatureHelp.CONTACTS)
+                Caption("Emergency SMS sends only to contacts you add here.")
+                if (!unlocked) {
+                    Button(onClick = unlock) { Text(uiText("Unlock vault")) }
+                    return@Panel
+                }
+                trustedContacts.forEach { contact ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(contact.name); Caption(contact.number) }
+                        TextButton(onClick = { onRemoveContact(contact.number) }) { Text(uiText("Remove")) }
+                    }
+                }
+                Column(Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(contactName, { contactName = it }, Modifier.fillMaxWidth(),
+                        label = { Text(uiText("Name")) }, singleLine = true)
+                    OutlinedTextField(contactNumber, { contactNumber = it }, Modifier.fillMaxWidth(),
+                        label = { Text(uiText("Phone number")) }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            onAddContact(contactName, contactNumber)
+                            contactName = ""; contactNumber = ""
+                        }) { Text(uiText("Add")) }
+                        OutlinedButton(onClick = onPickContact) { Text(uiText("Pick contact")) }
+                    }
+                    OutlinedButton(onClick = onRequestSmsPermission, modifier = Modifier.fillMaxWidth()) {
+                        Text(uiText("Allow emergency SMS"))
+                    }
+                }
+                smsStatuses.forEach { status -> Row { Text(status.name); Caption(": ${tr(status.status)}") } }
+            }
+        }
+        item { Panel { Heading("Location protection"); FeatureHelpLink(FeatureHelp.LOCATION); Caption("Tracks until stopped. SOS includes only fixes up to two minutes old."); Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Share location in SOS"), Modifier.weight(1f)); BrutalSwitch(locationTracking, onLocationTrackingChange, label = "Share location in SOS") }; if (unlocked) Caption(if (cachedLocation == null) "No location fix cached yet" else "Last fix: ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, context.resources.configuration.locales[0]).format(Date(cachedLocation.timestampMillis))}") } }
         item(key = "ui_language") { UiLanguageSettingsCard(tourEnabled) }
         item(key = "privacy") { PrivacyPolicy() }
-        item(key = "language") { SpeechSettingsCard(safeword, speechStatus, onUseSuggestedSafeword,
+        item(key = "language") { SpeechSettingsCard(safeword.takeIf { unlocked }, speechStatus, onUseSuggestedSafeword,
             onRefreshSpeech, onDownloadSpeech, tourEnabled) }
         item(key = "help") { Panel(Modifier.featureTarget(FeatureHelp.REPLAY)) {
             Heading(stringResource(R.string.tour_help))
@@ -64,7 +100,7 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
             TextButton(onClick = featureHelp) { Text(stringResource(R.string.tour_feature_help)) }
             if (!tourEnabled) Caption(stringResource(R.string.tour_wait))
         } }
-        item { Panel { Heading("Protection preferences"); Caption("Local capture"); Badge(if (listening || gestureWakeMode) "Enabled" else "Paused") } }
+        item { Heading("Protection preferences") }
         item { Panel {
             Heading("Battery protection")
             Caption("At 20% or in Battery Saver, voice checks last 8 seconds and recordings last 2 minutes. At 10% or below, new alerts use SMS only.")
@@ -113,15 +149,20 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
         } }
         item { Heading("ACOUSTIC TRIGGER") }
         item { Panel(color = ShelterSurfaceRaised) {
-            Caption("Current safeword phrase")
-            Heading("“$safeword”")
-            val monitoring by ScreenOffSession.active.collectAsStateWithLifecycle()
-            OutlinedButton(onClick = onPractice, enabled = tourEnabled && !power.smsOnly && !monitoring) {
-                Text(uiText("Practice safeword"))
+            if (!unlocked) {
+                Caption("Unlock to view, practice or change your safeword")
+                OutlinedButton(onClick = unlock) { Text(uiText("Unlock vault")) }
+            } else {
+                Caption("Current safeword phrase")
+                Heading("“$safeword”")
+                val monitoring by ScreenOffSession.active.collectAsStateWithLifecycle()
+                OutlinedButton(onClick = onPractice, enabled = tourEnabled && !power.smsOnly && !monitoring) {
+                    Text(uiText("Practice safeword"))
+                }
+                if (monitoring) Caption("Stop screen-off monitoring before practice.")
+                else if (power.smsOnly) Caption("Practice requires more than 10% battery.")
+                Action("Edit safeword", Icons.Outlined.Edit, edit, primary = false)
             }
-            if (monitoring) Caption("Stop screen-off monitoring before practice.")
-            else if (power.smsOnly) Caption("Practice requires more than 10% battery.")
-            Action("Edit safeword", Icons.Outlined.Edit, edit, primary = false)
             Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Continuous acoustic trigger"), Modifier.weight(1f)); BrutalSwitch(listening, onListen, enabled = power == com.bithead.shelter.domain.usecases.PowerPolicy.NORMAL, label = "Continuous acoustic trigger") }
             Caption("Continuous listening pauses in power saving modes.")
             HorizontalDivider()
@@ -137,42 +178,6 @@ internal fun SettingsScreen(power: com.bithead.shelter.domain.usecases.PowerPoli
         } }
         item { Heading("DEVICE & VAULT SECURITY") }
         item { Panel { Heading("Biometric vault lock"); FeatureHelpLink(FeatureHelp.SECURITY); Caption("Uses your device fingerprint, face, or screen lock. The vault locks when the app leaves the foreground."); Action("Device security settings", Icons.Outlined.Fingerprint, { context.startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }, primary = false) } }
-        item { Panel { Heading("Location protection"); FeatureHelpLink(FeatureHelp.LOCATION); Caption("Tracks until stopped. SOS includes only fixes up to two minutes old."); Row(verticalAlignment = Alignment.CenterVertically) { Text(uiText("Share location in SOS"), Modifier.weight(1f)); BrutalSwitch(locationTracking, onLocationTrackingChange, label = "Share location in SOS") }; if (unlocked) Caption(if (cachedLocation == null) "No location fix cached yet" else "Last fix: ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, context.resources.configuration.locales[0]).format(Date(cachedLocation.timestampMillis))}") } }
-        item(key = "contacts") {
-            Panel(Modifier.featureTarget(FeatureHelp.CONTACTS)) {
-                Heading("Trusted contacts")
-                FeatureHelpLink(FeatureHelp.CONTACTS)
-                Caption("Emergency SMS sends only to contacts you add here.")
-                if (!unlocked) {
-                    Button(onClick = unlock) { Text(uiText("Unlock vault")) }
-                    return@Panel
-                }
-                trustedContacts.forEach { contact ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(contact.name); Caption(contact.number) }
-                        TextButton(onClick = { onRemoveContact(contact.number) }) { Text(uiText("Remove")) }
-                    }
-                }
-                Column(Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(contactName, { contactName = it }, Modifier.fillMaxWidth(),
-                        label = { Text(uiText("Name")) }, singleLine = true)
-                    OutlinedTextField(contactNumber, { contactNumber = it }, Modifier.fillMaxWidth(),
-                        label = { Text(uiText("Phone number")) }, singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            onAddContact(contactName, contactNumber)
-                            contactName = ""; contactNumber = ""
-                        }) { Text(uiText("Add")) }
-                        OutlinedButton(onClick = onPickContact) { Text(uiText("Pick contact")) }
-                    }
-                    OutlinedButton(onClick = onRequestSmsPermission, modifier = Modifier.fillMaxWidth()) {
-                        Text(uiText("Allow emergency SMS"))
-                    }
-                }
-                smsStatuses.forEach { status -> Row { Text(status.name); Caption(": ${tr(status.status)}") } }
-            }
-        }
         item { Panel { Heading("Camera evidence"); FeatureHelpLink(FeatureHelp.CAMERA); Caption("Capture private photos or silent videos up to 60 seconds, then seal them in the encrypted vault."); Action("Open private camera", Icons.Outlined.PhotoCamera, onCaptureMedia); Action("Import image or video", Icons.Outlined.FileOpen, onImportMedia, primary = false) } }
         item(key = "quick_exit") { Panel(Modifier.featureTarget(FeatureHelp.QUICK_EXIT)) {
             Heading("Lock and exit")

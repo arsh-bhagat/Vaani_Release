@@ -125,6 +125,22 @@ class WalkthroughTest {
         compose.runOnIdle { assertFalse(suppressed); assertEquals(0, actions) }
     }
 
+    @Test fun lockedDashboardAndSettingsHideThePhrase() {
+        offered = false
+        launchApp()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        compose.onNodeWithText("Set • Hidden", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("TEST PHRASE", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Settings", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("settings_list").performScrollToNode(
+            hasText("Unlock to view, practice or change your safeword")
+        )
+        compose.onNodeWithText("TEST PHRASE", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Practice safeword").assertDoesNotExist()
+        compose.onNodeWithText("Edit safeword").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, actions) }
+    }
+
     @Test fun quickExitLocksAndLeavesTheApp() {
         offered = false
         launchApp()

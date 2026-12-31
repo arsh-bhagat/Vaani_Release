@@ -58,3 +58,9 @@ fun ShelterTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = ShelterColorScheme, typography = typography,
         shapes = ShelterShapes, content = content)
 }
+
+internal object SafetySpacing {
+    val page = 18.dp
+    val section = 20.dp
+    val gap = 12.dp
+}

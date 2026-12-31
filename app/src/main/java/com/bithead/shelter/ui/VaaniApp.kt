@@ -64,7 +64,7 @@ import com.bithead.shelter.feature.settings.*
 import com.bithead.shelter.feature.support.*
 import com.bithead.shelter.feature.vault.*
 
-private val tabs = listOf("Vaani", "Vault", "Community", "Support", "Settings")
+private val tabs = listOf("SOS", "Vault", "Map", "Support", "Settings")
 private val tabIcons = listOf(Icons.Outlined.Dashboard, Icons.Outlined.FolderSpecial, Icons.Outlined.NearMe, Icons.AutoMirrored.Outlined.HelpOutline, Icons.Outlined.Tune)
 @Composable
 fun VaaniApp(
@@ -100,6 +100,7 @@ fun VaaniApp(
     interruptedItems: List<InterruptedItem> = emptyList(),
     onInterruptedAction: (InterruptedItem, Boolean) -> Unit = { _, _ -> },
     onInterruptedCapture: (java.io.File) -> Unit = {},
+    mediaBusy: Boolean = false,
     alertMessage: String? = null,
     speechStatus: String = "Voice support has not been checked",
     speechAvailable: Boolean = true,
@@ -251,17 +252,17 @@ fun VaaniApp(
         topBar = {
             Column {
             Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = quickExit, modifier = Modifier.brutalBorder().background(SurfaceElevated)) {
-                        Icon(Icons.Outlined.Lock, uiText("Lock and exit"), tint = GoldPrimaryDim)
-                    }
+                    Image(painterResource(R.drawable.vaani_mark), null, Modifier.size(40.dp))
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                        Text(uiText("VAANI"), style = MaterialTheme.typography.labelMedium, color = ShelterBlueSoft)
-                        Text(uiText(listOf("Armed Operations", "Evidence / Vault", "Map", "Support Network", "Discreet Settings")[tab].uppercase(Locale.ROOT)), style = MaterialTheme.typography.titleMedium)
+                        Text("VAANI", style = MaterialTheme.typography.titleLarge)
+                        if (tab != 0) Text(uiText(listOf("", "Evidence / Vault", "Map", "Support Network", "Discreet Settings")[tab]), style = MaterialTheme.typography.labelMedium, color = ShelterBlueSoft)
                     }
                     IconButton(onClick = { onLockVault(); blackout = true }) {
                         Icon(Icons.Outlined.VisibilityOff, uiText("Blackout display"), tint = TextMidGray)
                     }
-                    Image(painterResource(R.drawable.vaani_mark), "VAANI", Modifier.size(40.dp).brutalBorder().clip(RoundedCornerShape(4.dp)))
+                    IconButton(onClick = quickExit) {
+                        Icon(Icons.Outlined.Lock, uiText("Lock and exit"), tint = GoldPrimary)
+                    }
             }
 
             }
@@ -272,14 +273,14 @@ fun VaaniApp(
                 Row(Modifier.fillMaxWidth().featureTarget(FeatureHelp.NAVIGATION).selectableGroup()) {
                     tabs.forEachIndexed { i, title ->
                         val active = tab == i
-                        Column(Modifier.weight(1f).selectable(selected = active, role = androidx.compose.ui.semantics.Role.Tab,
+                        Column(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = active, role = androidx.compose.ui.semantics.Role.Tab,
                             onClick = { tab = i }), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.fillMaxWidth().height(2.dp).background(if (active) GoldPrimaryDim else Color.Transparent))
                             Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(tabIcons[i], null, tint = if (active) GoldPrimary else TextMidGray)
                                 Text(uiText(title), color = if (active) GoldPrimary else TextMidGray,
-                                    fontSize = if (com.bithead.shelter.ui.localization.LocalUiLanguage.current == "en") 9.sp else 11.sp,
+                                    fontSize = 13.sp, lineHeight = 17.sp,
                                     maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                             }
@@ -293,11 +294,15 @@ fun VaaniApp(
             tour.viewport = Rect(it.positionInRoot(), it.size.toSize())
         }) {
             when (tab) {
-                0 -> EmergencyScreen(power, criticalGestures, pauseAtFive, recordingSeconds, recordingStarted, isEmergency, isSealing, safeword, alertMessage, listening, listeningActive, gestureWakeMode,
-                    gestureWindowOpening, gestureWindowSecondsRemaining, onListeningChange, onEditSafeword, onTrigger,
-                    { tab = it }, quickExit, decoyDelay, { if (it == 0) decoyCall = true else decoyDelay = it }, trustedContacts.size,
-                    { showCamera = true }, { onLockVault(); blackout = true }, speechAvailable,
-                    activeIncidentId)
+                0 -> EmergencyScreen(
+                    power, criticalGestures, pauseAtFive, recordingSeconds, recordingStarted,
+                    isEmergency, isSealing, mediaBusy, safeword.isNotBlank(), alertMessage,
+                    listeningActive, gestureWindowOpening, gestureWindowSecondsRemaining,
+                    onTrigger, { listStates[4].requestScrollToItem(0); tab = 4 }, onAudioAccess, decoyDelay,
+                    { if (it == 0) decoyCall = true else decoyDelay = it },
+                    trustedContacts.size, { showCamera = true }, activeIncidentId,
+                    locationTracking, smsStatuses
+                )
                 1 -> VaultScreen(isEmergency, isSealing, evidence, vaultUnlocked, biometricAvailable,
                     onTrigger, onUnlockVault, onVerifyChain, playbackState, onPlaybackToggle, onPlaybackStop,
                     onPlaybackSeek, mediaPreviewState, onOpenMedia, onCloseMedia, onExport, onDeleteEvidence,

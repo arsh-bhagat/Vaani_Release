@@ -16,13 +16,13 @@ import com.bithead.shelter.ai.LanguageCatalog
 import com.bithead.shelter.ai.SpeechPreferences
 
 @Composable
-fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (String) -> Unit,
+fun SpeechSettingsCard(safeword: String?, speechStatus: String, onUseSafeword: (String) -> Unit,
     onRefreshSpeech: () -> Unit, onDownloadSpeech: () -> Unit, enabled: Boolean) {
     val languageCode by SpeechPreferences.language.collectAsStateWithLifecycle()
     val offlineOnly by SpeechPreferences.offlineSpeechOnly.collectAsStateWithLifecycle()
     var confirmNetwork by remember { mutableStateOf(false) }
     var showLanguages by remember { mutableStateOf(false) }
-    var confirmPhrase by remember { mutableStateOf(false) }
+    var confirmPhrase by remember(safeword) { mutableStateOf(false) }
     val language = LanguageCatalog.get(languageCode)
     val context = LocalContext.current
     val localPack = remember(languageCode, speechStatus) { SpeechModelManager.selected(context, languageCode) }
@@ -48,10 +48,12 @@ fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (S
                 TextButton(onClick = onDownloadSpeech, enabled = enabled) { Text(uiText("Download speech model")) }
             }
         }
-        Text(uiText("Suggested trigger phrase (review and test before use)"))
-        Text(language.suggestedSafeword)
-        OutlinedButton(onClick = { confirmPhrase = true }, enabled = enabled && safeword != language.suggestedSafeword) {
-            Text(uiText("Use suggested phrase"))
+        if (safeword != null) {
+            Text(uiText("Suggested trigger phrase (review and test before use)"))
+            Text(language.suggestedSafeword)
+            OutlinedButton(onClick = { confirmPhrase = true }, enabled = enabled && safeword != language.suggestedSafeword) {
+                Text(uiText("Use suggested phrase"))
+            }
         }
         Text(uiText("Changing speech language never changes your saved safeword. Only the saved phrase is a trigger."))
     }
@@ -72,7 +74,7 @@ fun SpeechSettingsCard(safeword: String, speechStatus: String, onUseSafeword: (S
                 TextButton(onClick = { SpeechPreferences.selectLanguage(entry.code); showLanguages = false }, enabled = enabled) { Text(entry.name) }
             }
         } }, confirmButton = { TextButton(onClick = { showLanguages = false }) { Text(uiText("Close")) } })
-    if (confirmPhrase) AlertDialog(onDismissRequest = { confirmPhrase = false },
+    if (confirmPhrase && safeword != null) AlertDialog(onDismissRequest = { confirmPhrase = false },
         title = { Text(uiText("Replace active safeword?")) },
         text = { Column {
             Text(uiText("This explicitly changes your active trigger. Test recognition in your chosen speech language."))

@@ -98,26 +98,33 @@ fun StatusPill(text: String, modifier: Modifier = Modifier, tone: StatusTone = S
 
 /** Completion means the hold finished; delivery status belongs to the emergency coordinator. */
 @Composable
-fun TactileHoldButton(onComplete: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun TactileHoldButton(onComplete: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var progress by remember { mutableFloatStateOf(0f) }
     var holding by remember { mutableStateOf(false) }
     val complete by rememberUpdatedState(onComplete)
     val haptics = LocalHapticFeedback.current
-    val holdDescription = uiText("Hold for two seconds to alert trusted contacts and record evidence")
+    val holdDescription = uiText(label)
     val holdState = uiText(if (holding) "Holding" else "Ready")
-    val activationLabel = uiText("Activate emergency recording")
-    Box(modifier.fillMaxWidth().heightIn(min = 64.dp).neoShadow().brutalBorder(color = GoldPrimaryDim)
-        .clip(RoundedCornerShape(4.dp)).background(SurfaceLowest)
+    var confirm by remember(label, enabled) { mutableStateOf(false) }
+    if (confirm && enabled) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(uiText("Confirm activation")) },
+            text = { Text(holdDescription) },
+            confirmButton = { TextButton(onClick = { confirm = false; complete() }) { Text(uiText("Continue")) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(uiText("Cancel")) } }
+        )
+    }
+    Box(modifier.fillMaxWidth().heightIn(min = 64.dp)
+        .clip(RoundedCornerShape(4.dp)).background(if (enabled) GoldPrimary else SurfaceActive)
         .semantics {
             role = Role.Button
             contentDescription = holdDescription
             stateDescription = holdState
             if (!enabled) disabled()
-            // Accessibility services have no physical press-and-hold gesture.
-            customActions = listOf(CustomAccessibilityAction(activationLabel) {
-                if (enabled) { complete(); true } else false
-            })
-        }.pointerInput(enabled) {
+            // Screen readers can request a separate confirmation instead of physically holding.
+            if (enabled) onClick { confirm = true; true }
+        }.pointerInput(enabled, label) {
             if (enabled) detectTapGestures(onPress = {
                 coroutineScope {
                     holding = true
@@ -145,10 +152,10 @@ fun TactileHoldButton(onComplete: () -> Unit, modifier: Modifier = Modifier, ena
             })
         }, contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize()) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(GoldSubtleContainer))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(GoldPrimaryDim))
         }
-        Text(uiText(if (holding) "HOLD FIRM…" else "PRESS & HOLD 2 SECONDS"),
+        Text(uiText(if (holding) "HOLD FIRM…" else label),
             Modifier.padding(16.dp), style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) GoldPrimary else TextMutedCarbon)
+            color = if (enabled) GoldOnPrimary else TextMidGray)
     }
 }
