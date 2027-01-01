@@ -374,7 +374,7 @@ class MainActivity : FragmentActivity() {
                         walkthroughPending = false
                         setWalkthroughActive(false)
                     },
-                    alertMessage = emergencyModel.message(smsStatuses),
+                    alertMessage = emergencyModel.message(smsAttempt.id),
                     isEmergency = recording.id != null && !recording.sealing,
                     isSealing = startupBusy || recording.sealing,
                     mediaBusy = mediaSealsPending > 0,
@@ -1241,20 +1241,27 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /**
-     * Re-computes SHA-256 of every sealed evidence file currently on disk and
-     * re-derives the hash chain, comparing it against what's stored in Room.
-     * This is the live "tamper test" demo: if any encrypted file has been
-     * modified (or deleted/swapped) since sealing, the recomputed chain value
-     * will not match the stored one and verification fails at that entry.
-     */
-    /**
-     * Checks once whether this device can actually do biometric auth
-     * (enrolled fingerprint/face) or a device PIN/pattern as fallback, so the
-     * UI can show an honest "Unlock" vs. "Biometrics unavailable" state
-     * instead of a button that silently fails.
-     */
+    // Android 9 and 10 reject BIOMETRIC_STRONG combined with DEVICE_CREDENTIAL.
+    // Use the system credential screen on older versions without accepting weaker biometrics.
+    private val credentialUnlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val lock = getSystemService(android.app.KeyguardManager::class.java)
+        vaultUnlocked = result.resultCode == android.app.Activity.RESULT_OK &&
+            lock.isDeviceSecure && !lock.isDeviceLocked
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyCredentialIntent() =
+        getSystemService(android.app.KeyguardManager::class.java).takeIf { it.isDeviceSecure }
+            ?.createConfirmDeviceCredentialIntent(
+                com.bithead.shelter.ui.localization.tr("Unlock Evidence Vault"),
+                com.bithead.shelter.ui.localization.tr("Verify it's you before viewing sealed evidence")
+            )
+
     private fun checkBiometricAvailability() {
+        if (Build.VERSION.SDK_INT < 30) {
+            biometricAvailable = legacyCredentialIntent() != null
+            return
+        }
         val manager = BiometricManager.from(this)
         val result = manager.canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -1263,15 +1270,16 @@ class MainActivity : FragmentActivity() {
         biometricAvailable = result == BiometricManager.BIOMETRIC_SUCCESS
     }
 
-    /**
-     * Gates the Evidence Vault behind fingerprint/face (or device PIN as
-     * fallback) so that recordings can't be browsed just by picking up an
-     * unlocked phone — mirrors the biometric-gated evidence access pattern
-     * used by comparable safety apps (e.g. UNDERCOVER).
-     */
     private fun unlockVault() {
+        val warning = com.bithead.shelter.ui.localization.tr("Set up a device screen lock or biometrics to access the vault.")
         if (!biometricAvailable) {
-            lifecycleScope.launch { snackbarHostState.showSnackbar("No fingerprint/face/PIN set up on this device") }
+            lifecycleScope.launch { snackbarHostState.showSnackbar(warning) }
+            return
+        }
+        if (Build.VERSION.SDK_INT < 30) {
+            vaultUnlocked = false
+            runCatching { credentialUnlock.launch(checkNotNull(legacyCredentialIntent())) }
+                .onFailure { lifecycleScope.launch { snackbarHostState.showSnackbar(warning) } }
             return
         }
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
@@ -1288,7 +1296,7 @@ class MainActivity : FragmentActivity() {
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    vaultUnlocked = true
+                    vaultUnlocked = foreground && !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     lifecycleScope.launch { snackbarHostState.showSnackbar("Unlock failed: $errString") }

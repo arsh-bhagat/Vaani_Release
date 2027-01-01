@@ -1,6 +1,6 @@
 # VAANI privacy policy
 
-Android release • Revision 2 • Maintained by arsh-bhagat for VAANI
+Android 1.0 • Revision 3 • Maintained by arsh-bhagat for VAANI
 
 VAANI helps you contact people you choose and keep evidence on your phone. It has no developer account system, evidence server, advertising or analytics SDK or Bluetooth exchange in this release. We do not sell your information. VAANI does not dispatch emergency services.
 

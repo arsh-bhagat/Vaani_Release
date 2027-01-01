@@ -36,7 +36,7 @@ jobs:
         run: ./gradlew --no-daemon :app:resolveAppLocks :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest :app:lintDebug
       - name: Inspect unsigned release and generated Room schema
         run: |
-          ./gradlew --no-daemon :app:bundleRelease
+          ./gradlew --no-daemon :app:bundleRelease :app:testReleaseUnitTest
           python3 scripts/inspect-play.py
           test -z "$(git status --porcelain -- app/schemas app/gradle.lockfile)"
           javac -d "$RUNNER_TEMP" scripts/SignUpload.java

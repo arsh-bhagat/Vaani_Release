@@ -93,15 +93,19 @@ object EmergencySms {
         dispatch(context, contacts, body)
     }
 
+    private fun defaultSubscription() = runCatching { SubscriptionManager.getDefaultSmsSubscriptionId() }
+        .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+
+    internal fun hasDefaultSim() = defaultSubscription() >= 0
+
     private fun dispatch(context: Context, contacts: List<TrustedContact>, body: String) {
         val id = UUID.randomUUID().toString()
         startedAt = System.currentTimeMillis()
         val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
-        val subscription = runCatching { SubscriptionManager.getDefaultSmsSubscriptionId() }
-            .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        val subscription = defaultSubscription()
         val initial = when {
             !permission -> SmsOutcome.DENIED
-            subscription == SubscriptionManager.INVALID_SUBSCRIPTION_ID -> SmsOutcome.NO_SIM
+            subscription < 0 -> SmsOutcome.NO_SIM
             else -> SmsOutcome.SENDING
         }
         publish(context, id, contacts.map { ContactAlertStatus(it.name, it.number, initial.text) })

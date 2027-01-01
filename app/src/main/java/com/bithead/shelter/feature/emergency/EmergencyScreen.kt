@@ -7,7 +7,7 @@ import android.content.IntentFilter
 import android.content.Intent
 import android.provider.Settings
 import android.content.pm.PackageManager
-import android.telephony.SubscriptionManager
+import com.bithead.shelter.services.EmergencySms
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,7 +42,7 @@ internal fun EmergencyScreen(
     listeningActive: Boolean, gestureWindowOpening: Boolean, gestureWindowSecondsRemaining: Int,
     onTrigger: () -> Unit, contacts: () -> Unit, settings: () -> Unit, allowMic: () -> Unit, decoyDelay: Int, scheduleDecoy: (Int) -> Unit,
     trustedContactCount: Int, openCamera: () -> Unit, activeIncidentId: String?,
-    locationTracking: Boolean, statuses: List<ContactAlertStatus>, smsTime: Long
+    locationTracking: Boolean, statuses: List<ContactAlertStatus>, smsTime: Long, vaultAvailable: Boolean
 ) {
     val context = LocalContext.current
     val armed by ScreenOffSession.active.collectAsStateWithLifecycle()
@@ -63,7 +63,7 @@ internal fun EmergencyScreen(
             ContextCompat.RECEIVER_NOT_EXPORTED)
         audio = granted(Manifest.permission.RECORD_AUDIO)
         sms = granted(Manifest.permission.SEND_SMS)
-        sim = SubscriptionManager.getDefaultSmsSubscriptionId() != SubscriptionManager.INVALID_SUBSCRIPTION_ID
+        sim = EmergencySms.hasDefaultSim()
         onPauseOrDispose { context.unregisterReceiver(receiver) }
     }
     val canText = trustedContactCount > 0 && sms && sim
@@ -122,6 +122,9 @@ internal fun EmergencyScreen(
                                 !audio -> "Microphone permission denied"
                                 else -> "Recorder busy"
                             })
+                            if (canRecord && !vaultAvailable) {
+                                Text(uiText("Set up a device screen lock or biometrics to access the vault."), color = CrimsonText)
+                            }
                             if (canText && airplane) {
                                 Text(uiText("Airplane mode is on. SMS may fail."), color = CrimsonText)
                             } else if (canText) Caption("Delivery depends on your SIM and signal.")
@@ -148,7 +151,7 @@ internal fun EmergencyScreen(
                     Text(uiText("Latest SMS attempt") + " · " + uiText(result),
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         color = if (warning) CrimsonText else ShelterBlueSoft)
-                    if (smsTime > 0) {
+                    if (smsTime > 0 && alertMessage == null) {
                         val locale = java.util.Locale.forLanguageTag(com.bithead.shelter.ui.localization.LocalUiLanguage.current)
                         val time = remember(smsTime, locale) {
                             java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,
@@ -156,7 +159,7 @@ internal fun EmergencyScreen(
                         }
                         Caption(time)
                     }
-                    if (statuses.isNotEmpty() && result == summary.message) DeliveryCounts(statuses)
+                    if (statuses.isNotEmpty() && alertMessage == null) DeliveryCounts(statuses)
                     if (warning || summary == AlertSummary.SENT) {
                         Caption("If you need help now, try another way to reach someone.")
                     }

@@ -337,7 +337,7 @@ fun VaaniApp(
                     { selectPage(null); tab = 4 }, onAudioAccess, decoyDelay,
                     { if (it == 0) decoyCall = true else decoyDelay = it },
                     trustedContacts.size, { showCamera = true }, activeIncidentId,
-                    locationTracking, smsStatuses, smsTime
+                    locationTracking, smsStatuses, smsTime, biometricAvailable
                 )
                 1 -> VaultScreen(isEmergency, isSealing, evidence, vaultUnlocked, biometricAvailable,
                     onTrigger, onUnlockVault, onVerifyChain, playbackState, onPlaybackToggle, onPlaybackStop,

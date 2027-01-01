@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import android.telephony.SubscriptionManager
+import com.bithead.shelter.services.EmergencySms
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
@@ -172,7 +172,7 @@ internal fun SetupScreen(
                                 }
                             }
                             else -> {
-                                val sim = SubscriptionManager.getDefaultSmsSubscriptionId() != SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                                val sim = EmergencySms.hasDefaultSim()
                                 Panel {
                                     SectionLabel("Safeword")
                                     Text(uiText(if (customPhrase) "Set • Hidden" else "Default phrase"))

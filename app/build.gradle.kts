@@ -16,9 +16,9 @@ android {
         applicationId = "com.bithead.shelter"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("vaaniVersionCode").orElse("1").get().toInt()
+        versionCode = providers.gradleProperty("vaaniVersionCode").orElse("3").get().toInt()
             .also { require(it in 1..2100000000) }
-        versionName = providers.gradleProperty("vaaniVersionName").orElse("0.1").get()
+        versionName = providers.gradleProperty("vaaniVersionName").orElse("1.0").get()
             .also { require(it.isNotBlank()) }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

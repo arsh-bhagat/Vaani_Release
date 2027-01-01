@@ -1,6 +1,14 @@
 # VAANI for Google Play
 
-Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). This is a development build. Do not rely on it in an emergency.
+Independent Android release project based on [VAANI bbe315c](https://github.com/arsh-bhagat/VAANI-CODE-APEX-3.0/tree/bbe315c6762554ff02d21e9087a2e72944dfc8f4). Version 1.0 is a release candidate pending device validation and Play review. Do not rely on it in an emergency.
+
+## Version 1.0 — Candidate for device testing
+
+Version code 3 targets Android 16 and supports Android 8 and later. The core flow uses trusted-contact SMS and encrypted local evidence. There are no guardian accounts, cloud evidence uploads or ads.
+
+Android 8–10 use the system PIN, pattern or password prompt for vault access. Android 11 and later allow strong biometrics or a device credential. The SOS screen warns if vault access is unavailable. SMS setup handles unavailable subscription information and a later screen-off attempt supersedes earlier dispatch errors.
+
+See the [acceptance checklist](docs/acceptance-1.0.md) and [Play submission packet](docs/play-submission.md). Generate the standalone policy for review with `python3 scripts/render-privacy.py privacy.html`. This does not publish it.
 
 ## Batch 5D — Low-storage audio capture
 
@@ -81,7 +89,7 @@ Read the [privacy policy](app/src/main/assets/privacy.md) in Settings without un
 Use a clean reviewed checkout. Confirm the final application ID before first publication. Build an **unsigned** bundle first. Choose a unique increasing version code for every Play upload. The following version values are examples.
 
 ```sh
-./gradlew --no-daemon :app:resolveAppLocks :app:bundleRelease -PvaaniVersionCode=2 -PvaaniVersionName=0.2
+./gradlew --no-daemon :app:resolveAppLocks :app:bundleRelease -PvaaniVersionCode=3 -PvaaniVersionName=1.0
 python3 scripts/inspect-play.py
 ```
 
@@ -192,4 +200,4 @@ The app retains the prototype application ID. Use a dedicated device or profile 
 3. Try map-only use, disabled tracking, stale fixes, revoked permission and a fresh session. Check the actual received messages.
 4. Lock the device and reopen. Check the vault, Settings, previews and accessibility tree. Test credential availability on Android 9 and 10 before rollout.
 
-Further batches must address authentication compatibility, Play declarations, privacy disclosures, signing and real-device acceptance. No ads are integrated yet.
+Record the remaining device and Play checks in the version 1.0 acceptance checklist.
