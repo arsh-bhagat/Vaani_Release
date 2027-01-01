@@ -4,6 +4,9 @@ Use an isolated test phone, a test screen lock and a consenting recipient. Never
 
 ## Device checks before distribution
 
+- [ ] On a clean Hindi or Marathi device, check the first screen offline. Switch languages, restart and verify the selection persists without changing recognition or the safeword. Check the logo, language buttons and name field with large text on a narrow phone.
+- [ ] Unlock Trusted contacts during setup, cancel the picker and verify no change. Pick a number, check the count and confirm the vault relocks. Add the same number manually and check for duplicates.
+
 - [ ] Install cleanly and upgrade from an earlier build with the same signing key. Verify guest setup, interrupted setup, the optional tour and permission denial. Confirm the app works without Google login.
 - [ ] On Android 9 and 10 test no device lock, PIN enrollment, cancellation, successful unlock, rotation and relocking on background. Repeat on Android 11+ with strong biometrics and credential fallback. Check that locked Settings and Vault hide contacts, reports, previews and coordinates from TalkBack and Recents.
 - [ ] Deny microphone, hold SOS and confirm exactly one SMS per contact. Repeat with airplane mode, denied SMS, missing default SIM and delayed receipts. Confirm that a newer attempt supersedes older results. Compare the displayed outcome against the receiving device.

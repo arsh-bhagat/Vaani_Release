@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -285,7 +284,7 @@ fun VaaniApp(
         topBar = {
             Column {
             Row(Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.vaani_mark), null, Modifier.size(40.dp))
+                    VaaniMark(48.dp)
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text("VAANI", style = MaterialTheme.typography.titleLarge)
                         if (tab != 0) Text(uiText(listOf("", "Evidence / Vault", "Map", "Support Network", "Discreet Settings")[tab]), style = MaterialTheme.typography.labelMedium, color = ShelterBlueSoft)

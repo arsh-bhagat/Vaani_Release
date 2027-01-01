@@ -690,4 +690,6 @@ internal val uiCopy = listOf(
     UiCopy("Unconfirmed", "अपुष्ट", "पुष्टी नाही"),
     UiCopy("Not enough space for audio. Free up storage before recording.", "ऑडियो के लिए पर्याप्त जगह नहीं है। रिकॉर्डिंग से पहले जगह खाली करें।", "ऑडिओसाठी पुरेशी जागा नाही. रेकॉर्डिंगपूर्वी जागा मोकळी करा."),
     UiCopy("Low storage. Audio stopped early and was saved in the vault.", "जगह कम होने पर रिकॉर्डिंग जल्दी रोककर ऑडियो वॉल्ट में सहेजा गया।", "जागा कमी असल्याने रेकॉर्डिंग लवकर थांबवून ऑडिओ व्हॉल्टमध्ये जतन केला."),
+    UiCopy("Trusted contact saved", "भरोसेमंद संपर्क सहेजा गया", "विश्वासू संपर्क जतन केला"),
+    UiCopy("Cannot open contacts. Enter the number manually.", "संपर्क नहीं खोल सके। नंबर खुद दर्ज करें।", "संपर्क उघडता आले नाहीत. क्रमांक स्वतः टाका."),
 )

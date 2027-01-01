@@ -10,13 +10,15 @@ plugins {
 android {
     namespace = "com.bithead.shelter"
     compileSdk = 36
+    // All setup languages must work offline, even on a Play install in another locale.
+    bundle { language { enableSplit = false } }
     buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "com.bithead.shelter"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("vaaniVersionCode").orElse("3").get().toInt()
+        versionCode = providers.gradleProperty("vaaniVersionCode").orElse("4").get().toInt()
             .also { require(it in 1..2100000000) }
         versionName = providers.gradleProperty("vaaniVersionName").orElse("1.0").get()
             .also { require(it.isNotBlank()) }

@@ -16,7 +16,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,10 +43,34 @@ private val options = listOf(
 ).filter { it.first.supported }
 
 @Composable
+private fun WelcomeLanguages() {
+    val current = LocalUiLanguage.current
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.fillMaxWidth().selectableGroup().padding(4.dp).height(IntrinsicSize.Min)) {
+            UiLanguage.choices.forEach { (code, label) ->
+                val selected = code == current
+                Surface(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) GoldPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (selected) CanvasDark else MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    Box(Modifier.selectable(selected, role = Role.RadioButton, onClick = { UiLanguage.select(code) })
+                        .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun SetupScreen(
     activity: Activity, progress: SetupProgress, snackbar: SnackbarHostState,
     request: (FeatureAccess) -> Unit, unlocked: Boolean, unlock: () -> Unit,
-    contacts: Int, add: (String, String) -> Unit, edit: () -> Unit, practice: () -> Unit,
+    contacts: Int, pickContact: () -> Unit, add: (String, String) -> Unit, edit: () -> Unit, practice: () -> Unit,
     customPhrase: Boolean, motion: Boolean, changeMotion: (Boolean) -> Unit, smsOnly: Boolean,
     finish: (Boolean) -> Unit
 ) {
@@ -96,18 +124,18 @@ internal fun SetupScreen(
                 repeat(4) { Box(Modifier.weight(1f).height(3.dp).background(if (it <= stage) GoldPrimary else BorderMedium)) }
             }
             key(stage) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
+                Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (stage == 0) {
-                        Column(Modifier.fillMaxWidth().alpha(fade), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(painterResource(R.drawable.vaani_mark), null, Modifier.size(92.dp))
-                            Text("VAANI", style = MaterialTheme.typography.headlineLarge)
-                            Caption("Your safety, within reach.")
-                        }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            UiLanguage.choices.forEach { (code, label) ->
-                                FilterChip(LocalUiLanguage.current == code, { UiLanguage.select(code) }, { Text(label) })
-                            }
+                        WelcomeLanguages()
+                        Column(Modifier.fillMaxWidth().alpha(fade),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            VaaniMark(112.dp)
+                            Text("VAANI", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+                            Text(uiText("Your safety, within reach."), textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodyMedium, color = ShelterTextDim)
                         }
                         Profile(activity, name, { name = it; progress.name = it }) { go(1) }
                         Row {
@@ -143,14 +171,17 @@ internal fun SetupScreen(
                                     SectionLabel("Trusted contacts")
                                     Caption("Contacts: $contacts")
                                     if (unlocked) {
+                                        OutlinedButton(onClick = pickContact, modifier = Modifier.fillMaxWidth()) {
+                                            Text(uiText("Pick contact"))
+                                        }
                                         var who by remember { mutableStateOf("") }
                                         var phone by remember { mutableStateOf("") }
-                                        OutlinedTextField(who, { who = it }, label = { Text(uiText("Name")) }, singleLine = true)
-                                        OutlinedTextField(phone, { phone = it }, label = { Text(uiText("Phone number")) },
+                                        OutlinedTextField(who, { who = it }, Modifier.fillMaxWidth(), label = { Text(uiText("Name")) }, singleLine = true)
+                                        OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text(uiText("Phone number")) },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
                                         Button(onClick = { add(who, phone); who = ""; phone = "" },
-                                            enabled = phone.count(Char::isDigit) in 7..15) { Text(uiText("Add")) }
-                                    } else Button(onClick = unlock) { Text(uiText("Unlock vault")) }
+                                            modifier = Modifier.fillMaxWidth(), enabled = phone.count(Char::isDigit) in 7..15) { Text(uiText("Add")) }
+                                    } else Button(onClick = unlock, modifier = Modifier.fillMaxWidth()) { Text(uiText("Unlock vault")) }
                                 }
                                 Panel {
                                     SectionLabel("Safeword")

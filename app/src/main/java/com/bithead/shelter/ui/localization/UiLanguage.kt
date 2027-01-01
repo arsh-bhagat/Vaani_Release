@@ -19,8 +19,9 @@ object UiLanguage {
 
     fun initialize(context: Context) {
         this.context = context.applicationContext
+        val deviceLanguage = context.resources.configuration.locales[0].language
         selected.value = context.getSharedPreferences("shelter_prefs", Context.MODE_PRIVATE)
-            .getString("ui_language", "en").orEmpty().takeIf { it in choices } ?: "en"
+            .getString("ui_language", deviceLanguage).orEmpty().takeIf { it in choices } ?: "en"
     }
 
     fun select(code: String) {

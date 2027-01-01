@@ -229,20 +229,34 @@ class MainActivity : FragmentActivity() {
     private var safewordActivationJob: Job? = null
     private var communityLocationJob: Job? = null
 
-    private val contactPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.data?.let { uri ->
-            runCatching {
-                contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                    ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        trustedContacts = TrustedContacts.add(this, cursor.getString(0).orEmpty(), cursor.getString(1).orEmpty())
-                    }
-                }
-            }.onFailure { error ->
-                lifecycleScope.launch { snackbarHostState.showSnackbar("Could not add contact: ${error.message}") }
-            }
+    private fun contactFeedback(message: String) {
+        lifecycleScope.launch {
+            snackbarHostState.showSnackbar(com.bithead.shelter.ui.localization.tr(message))
         }
     }
+
+    private fun pickTrustedContact() {
+        if (!vaultUnlocked) return
+        runCatching {
+            contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+        }.onFailure { contactFeedback("Cannot open contacts. Enter the number manually.") }
+    }
+
+    private val contactPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != android.app.Activity.RESULT_OK) return@registerForActivityResult
+        val picked = runCatching {
+            val uri = checkNotNull(result.data?.data)
+            require(uri.scheme == "content")
+            contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getString(0).orEmpty() to cursor.getString(1).orEmpty()
+            }
+        }.getOrNull()
+        if (picked == null) contactFeedback("Invalid contact")
+        else addTrustedContact(picked.first, picked.second)
+    }
+
     private val mediaPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) importMedia(uri)
     }
@@ -323,7 +337,7 @@ class MainActivity : FragmentActivity() {
                 if (settingUp && recording.id == null) SetupScreen(
                     activity = this@MainActivity, progress = setup, snackbar = snackbarHostState,
                     request = { disclosure = it }, unlocked = vaultUnlocked, unlock = ::unlockVault,
-                    contacts = trustedContacts.size, add = ::addTrustedContact,
+                    contacts = trustedContacts.size, pickContact = ::pickTrustedContact, add = ::addTrustedContact,
                     edit = { if (vaultUnlocked) showSafewordDialog = true }, practice = ::openPractice,
                     customPhrase = getSharedPreferences("shelter_prefs", MODE_PRIVATE).contains("user_safeword"),
                     motion = gestureWakeMode, changeMotion = ::updateGestureWakeMode, smsOnly = power.smsOnly,
@@ -408,7 +422,7 @@ class MainActivity : FragmentActivity() {
                     cachedLocation = cachedLocation,
                     onAddContact = { name, number -> addTrustedContact(name, number) },
                     onRemoveContact = { number -> trustedContacts = TrustedContacts.remove(this, number) },
-                    onPickContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
+                    onPickContact = ::pickTrustedContact,
                     onLocationTrackingChange = { if (it) disclosure = FeatureAccess.TRACK else updateLocationTracking(false) },
                     onRequestSmsPermission = { disclosure = FeatureAccess.SMS },
                     onAudioAccess = { disclosure = FeatureAccess.AUDIO },
@@ -649,8 +663,11 @@ class MainActivity : FragmentActivity() {
 
     private fun addTrustedContact(name: String, number: String) {
         runCatching { TrustedContacts.add(this, name, number) }
-            .onSuccess { trustedContacts = it }
-            .onFailure { error -> lifecycleScope.launch { snackbarHostState.showSnackbar(error.message ?: "Invalid contact") } }
+            .onSuccess {
+                trustedContacts = it
+                contactFeedback("Trusted contact saved")
+            }
+            .onFailure { contactFeedback("Invalid contact") }
     }
 
     private fun updateLocationTracking(enabled: Boolean) {

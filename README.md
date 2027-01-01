@@ -4,7 +4,7 @@ Independent Android release project based on [VAANI bbe315c](https://github.com/
 
 ## Version 1.0 — Candidate for device testing
 
-Version code 3 targets Android 16 and supports Android 8 and later. The core flow uses trusted-contact SMS and encrypted local evidence. There are no guardian accounts, cloud evidence uploads or ads.
+Version code 4 targets Android 16 and supports Android 8 and later. The core flow uses trusted-contact SMS and encrypted local evidence. There are no guardian accounts, cloud evidence uploads or ads.
 
 Android 8–10 use the system PIN, pattern or password prompt for vault access. Android 11 and later allow strong biometrics or a device credential. The SOS screen warns if vault access is unavailable. SMS setup handles unavailable subscription information and a later screen-off attempt supersedes earlier dispatch errors.
 
@@ -30,7 +30,11 @@ Deferred checks include permission denial, no default SIM, radio off, no service
 
 ## Batch 5B — First launch and map access
 
-New installations open the welcome screen. Continue as a guest, leave the preferred name empty, type one or use Google. The next pages explain permissions, trusted contacts, phrase practice, motion and current access. Granting a permission during setup does not start a location session or camera. Finish offers a skippable seven-step tour. Open SOS leaves setup immediately. An incomplete step is retained for next launch. Existing installations can open Settings → Help & onboarding → Open setup. Replay walkthrough starts just the tour.
+New installations open the welcome screen. The first row selects English, हिन्दी or मराठी. The interface follows the device language when supported until you choose a language. All three interface languages ship together. Speech recognition and the saved phrase are independent. The Hindi offline speech pack is still optional.
+
+On Set up protection, unlock the vault and use Pick contact to save a single selected phone number, or type one manually. Returning from the phone picker relocks the vault. No address book permission is required.
+
+Continue as a guest, leave the preferred name empty, type one or use Google. The next pages explain permissions, trusted contacts, phrase practice, motion and current access. Granting a permission during setup does not start a location session or camera. Finish offers a skippable seven-step tour. Open SOS leaves setup immediately. An incomplete step is retained for next launch. Existing installations can open Settings → Help & onboarding → Open setup. Replay walkthrough starts just the tour.
 
 Google sign-in uses Android Credential Manager and the existing public web client ID in app/src/main/res/values/account.xml. Register the Android application ID and SHA-1 for each actual signing certificate in the same Google Cloud project. For Google Play use the Play app signing certificate. A sideloaded APK needs its own certificate registration. Verify the consent screen and test account eligibility. Never commit a client secret or signing key. The name is a local preference and grants no access to vault content.
 
@@ -89,7 +93,7 @@ Read the [privacy policy](app/src/main/assets/privacy.md) in Settings without un
 Use a clean reviewed checkout. Confirm the final application ID before first publication. Build an **unsigned** bundle first. Choose a unique increasing version code for every Play upload. The following version values are examples.
 
 ```sh
-./gradlew --no-daemon :app:resolveAppLocks :app:bundleRelease -PvaaniVersionCode=3 -PvaaniVersionName=1.0
+./gradlew --no-daemon :app:resolveAppLocks :app:bundleRelease -PvaaniVersionCode=4 -PvaaniVersionName=1.0
 python3 scripts/inspect-play.py
 ```
 
